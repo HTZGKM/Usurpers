@@ -1,0 +1,27 @@
+<details class="shift-closeout" data-closeout>
+  <summary><strong>Closing check</strong><span data-closeout-summary>Loading…</span></summary>
+  <div class="closeout-body">
+    <div class="closeout-toolbar">
+      <h2 data-closeout-title>Shift checklist</h2>
+      <button type="button" data-closeout-today hidden>Back to today</button>
+      <button type="button" data-closeout-refresh>Refresh checklist</button>
+    </div>
+    <section data-closeout-prior hidden>
+      <h3>Previous shifts to review</h3>
+      <ul data-closeout-carryovers></ul>
+    </section>
+    <p data-closeout-record hidden></p>
+    <ul data-closeout-items></ul>
+    <p data-closeout-guidance></p>
+    <button type="button" data-closeout-complete hidden>Confirm shift complete</button>
+    {% if account.role == 'admin' %}
+    <form data-closeout-handoff hidden>
+      <label>Overnight handoff reason
+        <textarea name="reason" rows="2" maxlength="500" required></textarea>
+      </label>
+      <button type="submit">Record overnight handoff</button>
+    </form>
+    {% endif %}
+    <p data-closeout-feedback role="status"></p>
+  </div>
+</details>

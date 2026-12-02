@@ -24,6 +24,13 @@ def ensure_sqlite_business_schema(db):
         if column not in known:
             db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {declaration}")
     for statement in (
+        """CREATE TABLE IF NOT EXISTS service_closeouts (
+            business_date TEXT NOT NULL, sequence INTEGER NOT NULL CHECK(sequence > 0),
+            state TEXT NOT NULL CHECK(state IN ('complete','handed_over')), actor TEXT NOT NULL,
+            reason TEXT NOT NULL, recorded_at TEXT NOT NULL, reviewed_revision TEXT NOT NULL,
+            reviewed_items TEXT NOT NULL, PRIMARY KEY(business_date,sequence),
+            CHECK ((state='complete' AND reason='') OR
+                (state='handed_over' AND length(trim(reason)) BETWEEN 1 AND 500)))""",
         """CREATE TABLE IF NOT EXISTS kitchen_settings (
             id INTEGER PRIMARY KEY CHECK(id=1), max_active_orders INTEGER NOT NULL DEFAULT 5,
             version INTEGER NOT NULL DEFAULT 1)""",

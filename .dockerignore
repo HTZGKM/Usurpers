@@ -1,0 +1,5 @@
+**
+!requirements.txt
+!restaurant/*.py
+!restaurant/db/*.py
+!restaurant/services/*.py

@@ -26,10 +26,23 @@
 
 ## 上线与外部服务
 
-1. 在正式应用部署前，以原有 005 为基线执行 `python -m restaurant.db.upgrade --dry-run`，审核后执行 `python -m restaurant.db.upgrade`。006–008 均使用事务及业务写锁，可重复运行；迁移不取消现有预约。
+1. 正式应用部署前运行 `python -m restaurant.db.upgrade --dry-run`，核对计划后执行 `python -m restaurant.db.upgrade`。该命令要求已有 005 基线，按顺序应用至 009。009 新增收班记录和查询索引。全新 PostgreSQL 数据库需先初始化基础结构并依序应用编号迁移。
 2. 合并后 GitHub 自动部署 Vercel，验证四种角色与新入口。不要将正式业务写入用作并发试验。
-3. 邮件环境变量见 `.env.example`。未配置真实 SMTP 时明确显示服务未配置；模拟邮件测试不能替代真实收发验收。密码只在托管平台密钥配置中填写。
-4. 独立进程运行 `python -m restaurant.scheduler --interval 15`；支持 `--once`。容器入口见 `deploy/worker.Dockerfile`，由托管平台注入正式 DATABASE_URL 并设置失败重启。需要真实 worker 托管后，才能验收“关闭所有浏览器也持续运行”。当前没有选定托管平台，不能把代码入口当成已部署服务。
+3. 在 Vercel 项目的 Production 环境中设置 [邮件变量](../.env.example)，随后重新部署。使用发信服务已授权的发件地址，`USURPERS_PUBLIC_URL` 填写正式站的 HTTPS 地址。端口 587 对应 `USURPERS_SMTP_TLS=starttls`，端口 465 对应 `ssl`。密码填写在托管平台的密钥配置中。[Vercel SMTP 说明](https://vercel.com/kb/guide/serverless-functions-and-smtp)
+4. 在具有同一组邮件环境变量的终端执行 `python -m restaurant.check_smtp`，它会建立 TLS 连接、使用已配置的凭据登录，并检查服务器应答。随后用受控的测试顾客在正式站绑定邮箱，在收件箱打开验证链接并确认；退出后申请找回密码，通过第二封邮件重置密码，再用新密码登录。以两封真实邮件和两次页面操作作为投递验收。
+5. 独立 worker 使用与正式站相同的 Neon 数据库。在现有的常开 Docker 主机上，为 Compose 注入私密的 `DATABASE_URL`，在仓库根目录执行下列命令。Compose 从现有 Dockerfile 构建一个后台进程，每轮运行后等待 15 秒再检查，异常退出后由 Docker 重启。主机和 Docker 服务需要保持运行。每次更新部署版本后再次执行该命令即可重建。[Docker 生产部署说明](https://docs.docker.com/compose/how-tos/production/)
+
+   ```sh
+   docker compose -f deploy/compose.worker.yaml up --build -d
+   docker compose -f deploy/compose.worker.yaml ps
+   docker compose -f deploy/compose.worker.yaml logs --tail 20 worker
+   ```
+
+   日志中出现 `Scheduled cycle completed. Worker is healthy.` 表示进程已成功完成一轮数据库任务。任务失败时记录错误，下一次成功后再次记录恢复。
+
+   Windows 主机使用 Docker Desktop 的 Linux 容器引擎。睡眠、断电或 Docker 停止期间，任务会暂停。恢复供电后登录 Windows 并启动 Docker Desktop，之前运行的容器会按重启策略恢复，下一轮检查数据库中已到期的记录。若曾手动停止容器，重新执行上面的 `up` 命令。在 Docker Desktop 的 General 设置中可以查看登录时启动选项。[Docker Desktop 启动设置](https://docs.docker.com/desktop/settings-and-maintenance/settings/)
+
+6. 在隔离 PostgreSQL 库准备即将到期的预约或叫号，以及已入座且即将到备餐时间的预点单。关闭业务页面和 Web 服务，保持 worker 运行，通过只读查询核对到期状态和厨房队列。用 `docker compose -f deploy/compose.worker.yaml restart worker` 重启后再放入一条待处理记录，核对新任务继续执行、旧预点单仍只有一条对应厨房队列记录。正式主机部署状态和线上邮件收发验收分别记录。
 
 Vercel 调度的套餐限制和 GitHub 定时工作流的延迟需在选择托管时核实，不能把尽力触发的任务当作准秒计时：[Vercel 官方说明](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing)、[GitHub 官方说明](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)。数据库时间与业务写入校验仍是预约冲突的最终依据。
 

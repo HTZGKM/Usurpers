@@ -30,7 +30,8 @@ Double Portion 是一个单店餐厅预约与点餐系统。顾客、前台、�
 
 - **Vercel** 托管 Flask 和 Jinja 应用。GitHub `main` 是正式发布分支，PR 合并后由 Vercel 构建和部署。
 - **Neon PostgreSQL** 保存预约、等位、堂食、订单、菜单和库存。正式环境在 Vercel 配置 `DATABASE_URL`、`USURPERS_SECRET_KEY` 和 `USURPERS_HTTPS=1`。
-- 数据库结构变更通过 [增量迁移](restaurant/db/migrations/) 单独应用。本轮从 005 升级到 008：先执行 `python -m restaurant.db.upgrade --dry-run`，再执行 `python -m restaurant.db.upgrade`，最后部署新应用。
+- 数据库结构变更通过 [增量迁移](restaurant/db/migrations/) 单独应用。收班检查使用迁移 009。部署前运行 `python -m restaurant.db.upgrade --dry-run` 确认计划，再运行 `python -m restaurant.db.upgrade`。
+- 前台在 **Reservations**、主管在 **Overview** 查看 **Closing check**。晚餐结束前半小时开始提醒。打烊后，前台可确认已清空的清单，主管可为遗留事项填写交接原因，下一班从同一面板复核。
 - PR 的 [自动测试](.github/workflows/ci.yml) 使用隔离 PostgreSQL 运行 Python 回归，并执行 JavaScript 测试。
 - 查询接口只读。工作台通过独立的、需要登录和 CSRF 验证的任务请求推进叫号、逾时和预点单。需要无人访问时持续推进，可以让单独的服务进程运行 `python -m restaurant.scheduler`，或由外部调度器运行 `python -m restaurant.scheduler --once`。
 

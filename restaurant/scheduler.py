@@ -39,17 +39,26 @@ def main():
     parser.add_argument("--interval",type=int,default=15,help="poll interval in seconds")
     parser.add_argument("--once", action="store_true", help="run one task cycle and exit")
     args=parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     if args.interval < 1: parser.error("--interval must be positive")
     if not using_postgres():
         ensure_database()
     if args.once:
         run_scheduled_tasks()
+        logging.info("Scheduled cycle completed.")
         return
+    logging.info("Scheduler started with a %d-second interval.", args.interval)
+    healthy = False
     while True:
         try:
             run_scheduled_tasks()
         except Exception:
+            healthy = False
             logging.exception("Scheduled cycle failed.")
+        else:
+            if not healthy:
+                logging.info("Scheduled cycle completed. Worker is healthy.")
+            healthy = True
         time.sleep(args.interval)
 
 

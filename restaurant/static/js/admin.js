@@ -1249,6 +1249,22 @@ function mountAdminWorkspace(root, layout, catalog, navigate, reservationFlow) {
     accounts:accountsPage, dishes:dishesPage, inventory:inventoryPage };
   const tableViews = { tables:'floor', 'tables/timeline':'timeline', 'tables/calendar':'calendar' };
   const sections = { floor:'tables', timeline:'tables/timeline', calendar:'tables/calendar' };
+  const showCloseout = mountShiftCloseout(root.querySelector("[data-closeout]"), item => {
+    if (item.kind === "unfinished_order") {
+      go("queue");
+      main.querySelector('[data-order="' + item.id + '"]')?.focus();
+    } else if (item.kind === "uncleared_table") {
+      state.table = tableName(item.table_id);
+      state.date = serviceDate;
+      state.booking = liveTable(state.table)?.id || "";
+      go("floor");
+    } else {
+      state.date = item.business_date;
+      state.table = tableName(item.table_id);
+      historySelection = item.kind === "waiting_reservation" ? "b" + item.booking_id : "v" + item.visit_id;
+      go("timeline");
+    }
+  });
 
   function go(view) {
     navigate(sections[view] || view);
@@ -1276,6 +1292,7 @@ function mountAdminWorkspace(root, layout, catalog, navigate, reservationFlow) {
 
   function openSection(section, focus) {
     const view = tableViews[section] || section;
+    showCloseout(view === "overview");
     show(view,focus);
     if (!loaded || Date.now() - refreshedAt > 30000) loadWorkspace();
     else if (view === 'orders') loadLedger();
