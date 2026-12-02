@@ -51,27 +51,29 @@
     if (button.disabled) return;
     button.disabled = true;
     const feedback = root.querySelector('[data-settings-feedback]');
+    const nameForm = form.matches('[data-profile-settings]');
+    const finishWaiting = beginCustomerWait(nameForm ? 'Saving your name…' : 'Sending verification email…');
     try {
-      const nameForm = form.matches('[data-profile-settings]');
       const result = await restaurantRequest(nameForm ? '/auth/profile' : '/auth/recovery-email', Object.fromEntries(new FormData(form)));
       feedback.textContent = result.message || 'Name saved. It applies to future reservations; existing contact records are preserved.';
       if (nameForm) showName(root, result.name);
       if (!nameForm) form.elements.current_password.value = '';
     } catch (error) { feedback.textContent = error.message; }
-    finally { button.disabled = false; feedback.focus(); }
+    finally { finishWaiting(); button.disabled = false; feedback.focus(); }
   });
   document.addEventListener('click', async event => {
     const button = event.target.closest('[data-link-action]');
     if (!button || button.disabled) return;
     const root = button.closest('[data-account-settings]'); button.disabled = true;
     const feedback = root.querySelector('[data-settings-feedback]');
+    const finishWaiting = beginCustomerWait('Updating account link…');
     try {
       await restaurantRequest('/auth/link-requests/' + button.dataset.linkId + '/' + button.dataset.linkAction,
         button.dataset.version ? {expected_version:button.dataset.version} : {});
       feedback.textContent = button.dataset.linkAction === 'confirm' ? 'Account link confirmed. Refresh your visit to see its records.' : 'Link request declined.';
       await load(root);
     } catch (error) { feedback.textContent = error.message; button.disabled = false; }
-    feedback.focus();
+    finally { finishWaiting(); feedback.focus(); }
   });
   function mount() {
     for (const root of document.querySelectorAll('[data-account-settings]:not([data-mounted])')) {

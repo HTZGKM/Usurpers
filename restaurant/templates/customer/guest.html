@@ -12,11 +12,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="{{ '#0b0b09' if staff_links else '#000000' }}">
   <title>Double Portion · Burgers &amp; Pizza</title>
-  <link rel="icon" type="image/png" sizes="64x64" href="{{ url_for('static', filename='favicon.png') }}">
+  <link rel="icon" type="image/png" sizes="64x64" href="{{ url_for('static', filename='favicon.png', v='mark') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/guest.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/guest-type.css') }}">
   {% if not staff_links %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/guest-ember.css') }}">
+  {% include 'customer/_wait_assets.html' %}
   <style>
     @font-face {
       font-family: "Satoshi";
@@ -60,6 +61,7 @@
   {% endif %}
   <script defer src="{{ url_for('static', filename='js/guest-meal.js') }}"></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/account-settings.css') }}">
+  {% if not account %}<script defer src="{{ url_for('static', filename='js/signup-password.js') }}"></script>{% endif %}
   <script defer src="{{ url_for('static', filename='js/account-settings.js') }}"></script>
   {% if role == 'customer' %}<script defer src="{{ url_for('static', filename='js/guest-calendar.js') }}"></script>{% endif %}
   <script defer src="{{ url_for('static', filename='js/guest.js') }}"></script>

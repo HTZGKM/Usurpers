@@ -823,11 +823,12 @@ async function refreshCustomer({ background = false } = {}) {
   if (version === customerRefreshVersion && customerPage() && !editingBooking) show(false);
 }
 
-async function runCustomer(control, work) {
+async function runCustomer(control, message, work) {
   if (customerPending) return;
   customerPending = true;
   control.disabled = true;
   customerFeedback = "";
+  const finishWaiting = beginCustomerWait(message);
   try {
     await work();
   } catch (error) {
@@ -857,6 +858,7 @@ async function runCustomer(control, work) {
       await refreshCustomer();
     }
   } finally {
+    finishWaiting();
     customerPending = false;
     if (control.isConnected) control.disabled = false;
     if (customerPage()) show(false);
@@ -1093,7 +1095,7 @@ function renderSubmittedOrder(body, order) {
     if (action !== "cancel-submitted-order" && !action.startsWith("cancel-item:")) return;
     if (!window.confirm(action === "cancel-submitted-order" ? "Cancel this order?" : "Cancel this item?")) return;
     const suffix = action === "cancel-submitted-order" ? "/cancel" : "/items/" + action.split(":")[1] + "/cancel";
-    runCustomer(button, async () => {
+    runCustomer(button, action === "cancel-submitted-order" ? "Cancelling your order…" : "Cancelling this item…", async () => {
       await restaurantRequest(base + suffix, { expected_version: order.version });
       customerFeedback = action === "cancel-submitted-order" ? "Order cancelled." : "Item cancelled.";
       resumeOrderHistory = order.order_id;
@@ -1422,8 +1424,9 @@ async function submitAccountForm(form) {
   const notice = app.querySelector("[data-account-notice]");
   if (notice) notice.hidden = true;
   form.setAttribute("aria-busy", "true");
+  const finishWaiting = window.beginCustomerWait?.(submit.dataset.pendingLabel, submit);
   submit.disabled = true;
-  submit.textContent = submit.dataset.pendingLabel;
+  if (!finishWaiting) submit.textContent = submit.dataset.pendingLabel;
   modeButtons.forEach((button) => { button.disabled = true; });
 
   try {
@@ -1458,6 +1461,7 @@ async function submitAccountForm(form) {
   } catch {
     if (form.isConnected) showAccountFeedback(form, {}, "Could not connect. Check your connection and try again.");
   } finally {
+    finishWaiting?.();
     accountRequestPending = false;
     form.removeAttribute("aria-busy");
     submit.disabled = false;
@@ -1506,7 +1510,7 @@ document.addEventListener("submit", (e) => {
     const form = e.target;
     const fields = new FormData(form);
     const control = form.querySelector("[type=submit]");
-    runCustomer(control, async () => {
+    runCustomer(control, form.matches("[data-join-waitlist]") ? "Joining the waitlist…" : "Placing your pre-order…", async () => {
       if (form.matches("[data-join-waitlist]")) {
         await restaurantRequest("/waiting-queue", { party_size: fields.get("party_size"), contact_name: customer.name });
         customerFeedback = "You’re in line. Your ticket is shown above.";
@@ -1541,7 +1545,7 @@ document.addEventListener("submit", (e) => {
     return;
   }
   let saved = false;
-  runCustomer(f.querySelector("[type=submit]"), async () => {
+  runCustomer(f.querySelector("[type=submit]"), "Saving your reservation…", async () => {
     const fields = reservationFields(d);
     if (!editingBooking) {
       pendingCreation = { ...fields, idempotency_key: crypto.randomUUID() };
@@ -1641,13 +1645,13 @@ document.addEventListener("click", (e) => {
     return;
   }
   if (a === "recover-reservation" && pendingCreation) {
-    runCustomer(b, resolveReservationCreation).then(() => {
+    runCustomer(b, "Checking your reservation…", resolveReservationCreation).then(() => {
       if (!pendingCreation && route() === "Book a table") app.querySelector(".panel h2")?.focus();
     });
     return;
   }
   if (a === "review-booking-conflict" && editConflict) {
-    if (!editConflict.latest) return runCustomer(b, loadCustomerEditConflict);
+    if (!editConflict.latest) return runCustomer(b, "Checking your reservation…", loadCustomerEditConflict);
     editingBooking = editConflict.latest;
     editConflict = null;
     customerFeedback = "Review your entries before saving again.";
@@ -1703,7 +1707,7 @@ document.addEventListener("click", (e) => {
   }
   if (a === "cancel") {
     if (!state.booking || customerVisit?.booking_id === state.booking.id) return;
-    runCustomer(b, async () => {
+    runCustomer(b, "Cancelling your reservation…", async () => {
       await restaurantRequest(reservationBase + "/" + state.booking.id + "/cancel", { expected_version: state.booking.version });
       state.booking = null;
       focusedBookingId = null;
@@ -1716,11 +1720,11 @@ document.addEventListener("click", (e) => {
     return;
   }
   if (a === "refresh-visit") {
-    runCustomer(b, refreshCustomer);
+    runCustomer(b, "Refreshing your visit…", refreshCustomer);
     return;
   }
   if (a === "leave-waitlist" && customerQueue) {
-    runCustomer(b, async () => {
+    runCustomer(b, "Leaving the waitlist…", async () => {
       await restaurantRequest("/waiting-queue/" + customerQueue.queue_id, {}, "DELETE");
       customerFeedback = "You left the waitlist.";
       await refreshCustomer();
@@ -1766,7 +1770,7 @@ document.addEventListener("click", (e) => {
   }
   if (a === "order" && customerVisit && state.bag.length) {
     if (state.bag.some((line) => menu.get(line.key)?.sold)) return;
-    runCustomer(b, async () => {
+    runCustomer(b, "Placing your order…", async () => {
       const { order, recoveredPrevious } = await restaurantSubmitOnce("/visits/" + customerVisit.visit_id + "/orders",
         restaurantOrderFields(state.bag));
       if (!recoveredPrevious) state.bag = [];
@@ -1780,7 +1784,7 @@ document.addEventListener("click", (e) => {
   if (a === "pay-visit" && customerVisit) {
     const bill = customerBill;
     if (!bill?.canPay || !bill.orderIds.length) return;
-    runCustomer(b, async () => {
+    runCustomer(b, "Recording your payment…", async () => {
       try {
         const { payment, recoveredPrevious } = await restaurantSubmitOnce("/visits/" + customerVisit.visit_id + "/pay", {
           order_ids: bill.orderIds.join(","), total_cents: bill.totalCents,
