@@ -156,7 +156,10 @@
 .guest-public .menu-list h2::before, .guest-public .menu-list h2::after { content: ''; flex: 0 1 36px; height: 1px; background: var(--ember-rule); transform: none; } /* taste-skill-ignore: restrained rules match the requested Qitchen reference. */
 .guest-public .menu-list .row { gap: 22px; padding: 8px 0; border-radius: 4px; }
 .guest-public .menu-list .row + .row { margin-top: 18px; }
-.guest-public .menu-list .row > img { border-radius: 0; width: 132px; height: 96px; object-fit: contain; background: var(--ember-base); filter: none; }
+.guest-public .menu-list .row > img {
+  border-radius: 0; width: 132px; height: 96px; object-fit: contain;
+  background: var(--ember-base); filter: none; transform: scale(1.14);
+}
 .guest-public .menu-list .dish-line { align-items: baseline; gap: 16px; }
 .guest-public .menu-list .dish-title, .guest-public .menu-list .cost {
   font: 400 20px/1.2 var(--menu-display);
@@ -167,6 +170,15 @@
 .guest-public .menu-list .cost.sold-out { font: 400 11px/1.4 var(--ember-reading); letter-spacing: .02em; }
 .guest-public .menu-list .row:hover { background: var(--ember-base); }
 .guest-public .menu-list .row:hover .dish-title { color: var(--ember-gold); }
+.guest-public .bag-receipt {
+  position: fixed; z-index: 3; right: var(--ember-edge); bottom: max(var(--ember-edge), env(safe-area-inset-bottom));
+  max-width: min(28rem, calc(100% - 2 * var(--ember-edge))); pointer-events: none;
+  font: 400 14px/1.5 var(--ember-reading); overflow-wrap: anywhere;
+}
+.guest-public .bag-receipt:not(:empty) {
+  padding: 10px 16px; border: 1px solid var(--ember-gold); border-radius: 6px;
+  color: var(--ember-ink); background: var(--ember-surface);
+}
 .guest-public .menu-list .leader { opacity: 1; min-width: 12px; border-bottom: 1px dashed rgb(239 231 210 / .22); } /* taste-skill-ignore: the requested Qitchen price leader connects each dish to its price. */
 .guest-public .floor-cover { border-color: var(--ember-rule); background: var(--ember-base); padding-top: 105px; }
 .guest-public .floor-cover > img { opacity: .2; }

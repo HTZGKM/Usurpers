@@ -6,8 +6,9 @@
       <button type="button" class="choice" data-action="section:{{ key }}" aria-controls="section-{{ key }}"{% if loop.first %} aria-current="location"{% endif %}>{{ label }}</button>
       {% endfor %}
     </nav>
-    <div id="bag-entry" aria-live="polite"></div>
+    <div id="bag-entry"></div>
   </div>
+  <div class="bag-receipt" data-bag-receipt role="status" aria-atomic="true"></div>
   {% for key, label in categories.items() %}
   <section class="menu-section" id="section-{{ key }}">
     <h2>{{ label }}</h2>
@@ -18,7 +19,7 @@
         <span class="dish-line">
           <span class="dish-title">{{ dish.name }}</span>
           <span class="leader" aria-hidden="true"></span>
-          <span class="cost{{ ' sold-out' if dish.sold }}">{{ 'Sold out' if dish.sold else '¥' ~ dish.price }}</span>
+          <span class="cost{{ ' sold-out' if dish.sold }}" data-menu-price="{{ dish.key }}">{{ 'Sold out' if dish.sold else ('¥%.2f'|format(dish.price)).rstrip('0').rstrip('.') }}</span>
         </span>
         <small class="desc">{{ dish.description }}</small>
       </span>
