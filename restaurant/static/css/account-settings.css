@@ -10,3 +10,32 @@
 .account-settings summary { cursor:pointer; }
 .account-settings [data-account-link-requests] article { padding:1rem 0; border-top:1px solid #484848; }
 .account-settings [data-link-action] { margin-right:.5rem; }
+
+/* Password checklist inspired by https://uiverse.io/kennyotsu/wise-rattlesnake-92 */
+.password-guide {
+  box-sizing: border-box;
+  margin-top: .55rem;
+  padding: .75rem 1rem;
+  border: 1px solid #504737;
+  border-inline-start: 3px solid #b5a17a;
+  border-radius: .4rem;
+  background: #171510;
+  color: #e4dac5;
+  font: 400 .85rem/1.5 system-ui, sans-serif;
+}
+.password-guide strong { font-weight: 600; }
+.password-guide ul { display: grid; gap: .2rem; margin: .35rem 0 0; padding: 0; list-style: none; }
+.password-guide li { display: flex; align-items: baseline; gap: .55rem; }
+.password-guide li::before {
+  content: ''; flex: none; box-sizing: border-box; width: .45rem; height: .45rem;
+  margin-inline: .1rem; border: 1px solid currentColor; border-radius: 50%;
+}
+.password-guide li[data-state="met"] { color: #dec691; }
+.password-guide li[data-state="met"]::before {
+  height: .6rem; width: .35rem; border: 0 solid currentColor; border-width: 0 2px 2px 0;
+  border-radius: 0; transform: translateY(-.05em) rotate(45deg);
+}
+[data-review] .password-guide { border-inline-start-color: #d99d88; }
+[data-review] .password-guide strong,
+[data-review] .password-guide li[data-state="missing"],
+[data-signup-password] .account-error { color: #f1b5a4; }

@@ -96,6 +96,21 @@ class CustomerPresentationTests(unittest.TestCase):
         self.assertEqual(re.findall(r'data-menu-price="[^"]+">([^<]+)<', html),
                          ["¥38", "¥38.5", "¥38.05", "¥100000", "¥0.01", "Sold out"])
 
+    def test_native_customer_forms_identify_the_pending_request(self):
+        client = self.app.test_client()
+        for path, message in {
+            '/auth/register': 'Creating your account…',
+            '/auth/forgot-password': 'Requesting a reset email…',
+            '/auth/verify-email': 'Verifying your email…',
+            '/auth/reset-password': 'Updating your password…',
+        }.items():
+            with self.subTest(path=path):
+                page = PageMarkup(client.get(path).get_data(as_text=True))
+                self.assertIn('/static/js/guest-wait.js', page.assets)
+                self.assertTrue(any(tag == 'form' and attrs.get('method') == 'post'
+                                    and attrs.get('data-wait-message') == message
+                                    for tag, attrs in page.elements))
+
     def test_public_has_browsing_templates_and_login_gate(self):
         client, page = self.page()
         self.assertIsNone(page.guest_data["account"])
@@ -129,6 +144,25 @@ class CustomerPresentationTests(unittest.TestCase):
         self.assertEqual(client.get("/auth/me").json["user"]["role"], "customer")
         forms = [attrs for tag, attrs in page.elements if tag == "form"]
         self.assertTrue(any(attrs.get("data-account-form") == "logout" for attrs in forms))
+
+    def test_signup_help_describes_both_password_fields_and_preserves_server_errors(self):
+        client, embedded = self.page()
+        standalone = PageMarkup(client.get("/auth/register").get_data(as_text=True))
+        for page, field_id in [(embedded, "guest-register-password"), (standalone, "password")]:
+            with self.subTest(field=field_id):
+                field = next(attrs for _, attrs in page.elements if attrs.get("id") == field_id)
+                self.assertEqual(field["autocomplete"], "new-password")
+                self.assertTrue(set(field["aria-describedby"].split()).issubset(page.ids))
+                guide = next(attrs for _, attrs in page.elements if "data-signup-password" in attrs)
+                self.assertEqual((guide["data-min-length"], guide["data-max-length"]), ("6", "128"))
+        token = next(attrs["value"] for _, attrs in standalone.elements if attrs.get("name") == "csrf_token")
+        response = client.post("/auth/register", data={
+            "csrf_token": token, "name": "Guide test", "phone_number": "13900000002", "password": "      ",
+        })
+        page = PageMarkup(response.get_data(as_text=True))
+        field = next(attrs for _, attrs in page.elements if attrs.get("id") == "password")
+        self.assertEqual(field["aria-invalid"], "true")
+        self.assertEqual(sum(attrs.get("data-form-error") == "password" for _, attrs in page.elements), 1)
 
     def test_admin_keeps_workspace_and_excludes_customer_views(self):
         client, page = self.page({"staff_id": 1})

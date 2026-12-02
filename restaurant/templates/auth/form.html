@@ -1,21 +1,32 @@
+{% from 'auth/_signup_password.html' import signup_password %}
+{% set signing_up = endpoint == 'auth.register' %}
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ title }} · Double Portion</title>
-  <link rel="icon" type="image/png" sizes="64x64" href="{{ url_for('static', filename='favicon.png') }}">
+  {% if signing_up %}
+  {% include 'customer/_wait_assets.html' %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/account-settings.css') }}">
+  <script defer src="{{ url_for('static', filename='js/signup-password.js') }}"></script>
+  {% endif %}
+  <link rel="icon" type="image/png" sizes="64x64" href="{{ url_for('static', filename='favicon.png', v='mark') }}">
 </head>
-<body>
-  <main>
+<body{% if signing_up %} class="recovery-page"{% endif %}>
+  <main{% if signing_up %} class="recovery-card"{% endif %}>
     <h1>{{ title }}</h1>
     {% for message in get_flashed_messages() %}<p role="status">{{ message }}</p>{% endfor %}
-    <form action="{{ url_for(endpoint) }}" method="post">
+    <form action="{{ url_for(endpoint) }}" method="post"{% if signing_up %} data-wait-message="Creating your account…"{% endif %}>
       {{ form.hidden_tag() }}
       {% for field in form if field.type not in ('CSRFTokenField', 'HiddenField', 'SubmitField') %}
-        <p>{{ field.label }} {{ field() }}</p>
+        {% if signing_up and field.name == 'password' %}
+          {{ signup_password(field, field.id) }}
+        {% else %}
+          <p>{{ field.label }} {{ field() }}</p>
+        {% endif %}
       {% endfor %}
-      {% for field_name, errors in form.errors.items() %}{% for error in errors %}
+      {% for field_name, errors in form.errors.items() if not (signing_up and field_name == 'password') %}{% for error in errors %}
         <p role="alert" data-form-error="{{ field_name }}">{{ error }}</p>
       {% endfor %}{% endfor %}
       {{ form.submit() }}

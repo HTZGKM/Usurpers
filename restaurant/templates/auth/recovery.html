@@ -5,14 +5,21 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <title>{{ title }} · Double Portion</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="{{ url_for('static', filename='favicon.png', v='mark') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/account-settings.css') }}">
+  {% if form %}{% include 'customer/_wait_assets.html' %}{% endif %}
 </head>
 <body class="recovery-page"><main class="recovery-card">
   <a href="{{ url_for('home') }}">Double Portion</a>
   <h1>{{ title }}</h1><p>{{ explanation }}</p>
   {% if message %}<p role="{{ 'alert' if failed else 'status' }}">{{ message }}</p>{% endif %}
   {% if form %}
-  <form method="post" action="{{ request.path }}">
+  {% set pending_messages = {
+    'auth.forgot_password': 'Requesting a reset email…',
+    'auth.verify_recovery_email': 'Verifying your email…',
+    'auth.reset_customer_password': 'Updating your password…'
+  } %}
+  <form method="post" action="{{ request.path }}" data-wait-message="{{ pending_messages[request.endpoint] }}">
     {{ form.hidden_tag() }}
     {% for field in form if field.type not in ('HiddenField','CSRFTokenField','SubmitField') %}
     <label>{{ field.label.text }} {{ field(autocomplete='new-password' if field.type == 'PasswordField' else 'tel') }}</label>
