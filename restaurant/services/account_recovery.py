@@ -1,11 +1,13 @@
 """Verified recovery email and single-use password reset, with real SMTP delivery."""
 import hashlib
+import logging
 import os
 import re
 import smtplib
 import ssl
 from contextlib import contextmanager
 from email.message import EmailMessage
+from email.utils import formatdate, make_msgid
 from secrets import token_urlsafe
 from time import time
 from urllib.parse import urlencode, urlsplit
@@ -22,6 +24,7 @@ RESET_SECONDS = 15 * 60
 SEND_COOLDOWN = 60
 SEND_HOURLY_LIMIT = 5
 GENERIC_RESET_MESSAGE = "If this account has a verified recovery email, a reset link has been requested. Check your inbox and spam folder. If no email arrives, wait before retrying or contact the restaurant."
+logger = logging.getLogger(__name__)
 
 
 def email_address(value):
@@ -47,7 +50,8 @@ def smtp_settings():
     base = os.environ.get("USURPERS_PUBLIC_URL", "").rstrip("/")
     security = os.environ.get("USURPERS_SMTP_TLS", "starttls").lower()
     parsed = urlsplit(base)
-    if not host or not sender or parsed.scheme != "https" or not parsed.netloc or parsed.query or parsed.fragment:
+    if (not host or not sender or parsed.scheme != "https" or not parsed.hostname
+            or parsed.username is not None or parsed.query or parsed.fragment):
         raise ServiceError("Email delivery is not configured. Contact the restaurant for help.", 503, code="EMAIL_UNAVAILABLE")
     if security not in {"starttls", "ssl"}:
         raise ServiceError("Email delivery is not configured correctly.", 503, code="EMAIL_UNAVAILABLE")
@@ -65,19 +69,88 @@ def smtp_settings():
     return dict(host=host, port=port, sender=sender, base=base, security=security, user=user, password=password)
 
 
-@contextmanager
-def smtp_connection(settings):
-    context = ssl.create_default_context()
-    if settings["security"] == "ssl":
-        connection = smtplib.SMTP_SSL(settings["host"], settings["port"], timeout=5, context=context)
+def _smtp_code(error):
+    if isinstance(error, smtplib.SMTPRecipientsRefused):
+        code = next(iter(error.recipients.values()), (None, None))[0]
     else:
-        connection = smtplib.SMTP(settings["host"], settings["port"], timeout=5)
-    with connection as server:
+        code = getattr(error, "smtp_code", None)
+    return code if isinstance(code, int) and 100 <= code <= 599 else None
+
+
+def _smtp_failure(stage, error):
+    # smtplib.getreply may wrap socket read timeouts in SMTPServerDisconnected.
+    if isinstance(error, TimeoutError) or (
+        isinstance(error, smtplib.SMTPServerDisconnected) and isinstance(error.__context__, TimeoutError)
+    ):
+        kind, message = "timeout", "The connection to the email provider timed out. Try again later."
+    elif isinstance(error, ssl.SSLError):
+        stage, kind = "tls", "tls"
+        message = "Could not establish a secure connection to the email provider. Contact the restaurant."
+    elif stage == "connect":
+        kind, message = "connection", "Could not connect to the email provider. Try again later."
+    elif isinstance(error, smtplib.SMTPServerDisconnected) or (
+        isinstance(error, OSError) and not isinstance(error, smtplib.SMTPException)
+    ):
+        kind, message = "interrupted", "The email connection was interrupted. Request a new email."
+    elif stage == "tls":
+        kind, message = "tls", "The provider did not accept a secure SMTP connection. Contact the restaurant."
+    elif isinstance(error, smtplib.SMTPHeloError):
+        kind, message = "transport", "The email provider rejected the SMTP greeting. Contact the restaurant."
+    elif stage == "auth":
+        kind, message = "authentication", "SMTP authentication failed for the restaurant's sending account. Contact the restaurant."
+    elif isinstance(error, smtplib.SMTPSenderRefused):
+        kind, message = "sender", "The email provider rejected the restaurant's sender address. Contact the restaurant."
+    elif isinstance(error, smtplib.SMTPRecipientsRefused):
+        kind, message = "recipient", "The email provider rejected the recipient address. Check the address or contact the restaurant."
+    elif isinstance(error, smtplib.SMTPDataError):
+        kind, message = "message", "The email provider rejected the message. Contact the restaurant."
+    else:
+        kind, message = "transport", "The email provider could not complete the request. Contact the restaurant."
+
+    # Provider replies and recipient maps may contain addresses, credentials or
+    # message text. Only record our stage/category and the numeric status.
+    code = _smtp_code(error)
+    logger.warning("SMTP failure stage=%s kind=%s code=%s", stage, kind, code if code else "none")
+    if code is not None and code >= 400:
+        message = f"{message} (SMTP {code})"
+    return ServiceError(message, 503, code="EMAIL_UNAVAILABLE")
+
+
+@contextmanager
+def smtp_connection(settings, *, operation="send"):
+    connection = None
+    stage = "connect"
+    try:
+        context = ssl.create_default_context()
+        if settings["security"] == "ssl":
+            connection = smtplib.SMTP_SSL(settings["host"], settings["port"], timeout=5, context=context)
+        else:
+            connection = smtplib.SMTP(settings["host"], settings["port"], timeout=5)
         if settings["security"] == "starttls":
-            server.starttls(context=context)
+            stage = "tls"
+            connection.starttls(context=context)
         if settings["user"]:
-            server.login(settings["user"], settings["password"])
-        yield server
+            stage = "auth"
+            connection.login(settings["user"], settings["password"])
+        stage = operation
+        yield connection
+    except (OSError, smtplib.SMTPException, UnicodeError) as error:
+        raise _smtp_failure(stage, error) from None
+    finally:
+        if connection is not None:
+            # DATA's final reply determines acceptance. A QUIT failure cannot
+            # undo it, or replace an error raised during login or submission.
+            try:
+                code, _ = connection.quit()
+                if code != 221:
+                    raise smtplib.SMTPResponseException(code, b"")
+            except (OSError, smtplib.SMTPException) as error:
+                logger.warning("SMTP cleanup stage=quit code=%s", _smtp_code(error) or "none")
+            finally:
+                try:
+                    connection.close()
+                except OSError:
+                    logger.warning("SMTP cleanup stage=close")
 
 
 def _send(settings, destination, purpose, token):
@@ -86,15 +159,15 @@ def _send(settings, destination, purpose, token):
     message = EmailMessage()
     message["From"] = settings["sender"]
     message["To"] = destination
+    message["Date"] = formatdate(usegmt=True)
+    message["Message-ID"] = make_msgid(domain=urlsplit(settings["base"]).hostname)
     message["Subject"] = "Double Portion: " + ("verify recovery email" if purpose == "verify_email" else "reset your password")
     minutes = (VERIFY_SECONDS if purpose == "verify_email" else RESET_SECONDS) // 60
     message.set_content(f"Open this link to {'verify your recovery email' if purpose == 'verify_email' else 'reset your password'}:\n\n{url}\n\nThis single-use link expires in {minutes} minutes. If you did not request it, ignore this email.\n")
-    try:
-        with smtp_connection(settings) as server:
-            if server.send_message(message):
-                raise ServiceError("The email could not be delivered. Try again later.", 503, code="EMAIL_UNAVAILABLE")
-    except (OSError, smtplib.SMTPException):
-        raise ServiceError("The email could not be delivered. Try again later.", 503, code="EMAIL_UNAVAILABLE") from None
+    with smtp_connection(settings) as server:
+        refused = server.send_message(message)
+        if refused:
+            raise smtplib.SMTPRecipientsRefused(refused)
 
 
 def _reserve_send(db, key, now, *, cooldown=SEND_COOLDOWN, hourly_limit=SEND_HOURLY_LIMIT):
@@ -192,11 +265,9 @@ def request_password_reset(phone, requester):
         try:
             _deliver(settings, delivery[0], "reset_password", delivery[1])
         except ServiceError as error:
+            # Keep the anonymous response identical for accounts whose delivery failed.
             if error.code != "EMAIL_UNAVAILABLE":
                 raise
-            # Preserve limits and avoid leaking account eligibility via SMTP.
-            import logging
-            logging.getLogger(__name__).warning("Password-reset SMTP delivery failed; request invalidated")
     return {"message": GENERIC_RESET_MESSAGE}
 
 
