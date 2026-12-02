@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/account-settings.css') }}">
   <script defer src="{{ url_for('static', filename='js/signup-password.js') }}"></script>
   {% endif %}
-  <link rel="icon" type="image/png" sizes="64x64" href="{{ url_for('static', filename='favicon.png', v='mark') }}">
+  <link rel="icon" type="image/png" sizes="64x64" href="{{ url_for('static', filename='favicon.png', v='full-mark') }}">
 </head>
 <body{% if signing_up %} class="recovery-page"{% endif %}>
   <main{% if signing_up %} class="recovery-card"{% endif %}>
