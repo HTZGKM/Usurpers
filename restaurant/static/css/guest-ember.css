@@ -99,13 +99,23 @@
 .guest-public .ember-portal:hover > img { transform: scale(1.045); }
 .guest-public .ember-portal .portal-caption {
   position: absolute; inset: auto 24px 23px; z-index: 1; padding: 0;
-  background: none; border-radius: 0; display: grid; gap: 4px;
+  background: none; border-radius: 0; display: grid;
+  grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px;
 }
 .guest-public .portal-caption strong { font: italic 400 clamp(26px, 2.5vw, 40px)/1.1 var(--ember-display); color: var(--ember-ink); letter-spacing: -.03em; }
-.guest-public .portal-caption small { font-size: 13px; line-height: 1.5; color: #d2c8b4; padding-right: 25px; }
-.guest-public .portal-caption i {
-  position: absolute; right: 0; bottom: 0; width: 30px; height: 30px; display: grid;
-  place-items: center; border: 1px solid #ae956b80; border-radius: 50%; color: var(--ember-gold);
+.guest-public .portal-caption small { font-size: 13px; line-height: 1.5; color: #d2c8b4; }
+.guest-public .portal-arrow {
+  grid-column: 2; grid-row: 1 / span 2; align-self: center;
+  width: 40px; height: 40px; border: 1px solid var(--ember-gold); border-radius: 50%;
+  background: #17150fd9; color: var(--ember-ink);
+  transition: background-color 180ms ease, color 180ms ease;
+}
+.guest-public .ember-portal:is(:hover, :focus-visible) .portal-arrow {
+  background: var(--ember-gold); color: var(--ember-base);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .guest-public .portal-arrow path { transition: transform 180ms ease-out; }
+  .guest-public .ember-portal:is(:hover, :focus-visible) .portal-arrow path { transform: translate(1.5px, -1.5px); }
 }
 .guest-public .cover-caption { position: absolute; z-index: 1; bottom: 6%; left: 7%; right: 7%; }
 .guest-public .cover .cover-caption h1 {

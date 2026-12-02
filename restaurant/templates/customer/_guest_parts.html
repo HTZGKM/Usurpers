@@ -75,7 +75,13 @@
   ] %}
   <button type="button" class="card ember-portal" data-action="{{ label }}" aria-label="{{ title }} — {{ label }}">
     <img src="{{ url_for('static', filename='images/ember/' ~ asset ~ '.webp') }}" alt="" width="1536" height="1024">
-    <span class="portal-caption"><strong>{{ title }}</strong><small>{{ copy }}</small><i aria-hidden="true">↗</i></span>
+    <span class="portal-caption">
+      <strong>{{ title }}</strong>
+      <small>{{ copy }}</small>
+      <svg class="portal-arrow" aria-hidden="true" focusable="false" viewBox="0 0 40 40" fill="none">
+        <path d="M12.5 27.5 27 13M14.5 13H27v12.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </span>
   </button>
   {% endfor %}
 </div>
