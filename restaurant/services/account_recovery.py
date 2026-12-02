@@ -4,6 +4,7 @@ import os
 import re
 import smtplib
 import ssl
+from contextlib import contextmanager
 from email.message import EmailMessage
 from secrets import token_urlsafe
 from time import time
@@ -52,6 +53,8 @@ def smtp_settings():
         raise ServiceError("Email delivery is not configured correctly.", 503, code="EMAIL_UNAVAILABLE")
     try:
         port = int(os.environ.get("USURPERS_SMTP_PORT", "465" if security == "ssl" else "587"))
+        if not 1 <= port <= 65535:
+            raise ValueError
         sender = email_address(sender)
     except (ValueError, ServiceError):
         raise ServiceError("Email delivery is not configured correctly.", 503, code="EMAIL_UNAVAILABLE") from None
@@ -60,6 +63,21 @@ def smtp_settings():
     if bool(user) != bool(password):
         raise ServiceError("Email delivery is not configured correctly.", 503, code="EMAIL_UNAVAILABLE")
     return dict(host=host, port=port, sender=sender, base=base, security=security, user=user, password=password)
+
+
+@contextmanager
+def smtp_connection(settings):
+    context = ssl.create_default_context()
+    if settings["security"] == "ssl":
+        connection = smtplib.SMTP_SSL(settings["host"], settings["port"], timeout=5, context=context)
+    else:
+        connection = smtplib.SMTP(settings["host"], settings["port"], timeout=5)
+    with connection as server:
+        if settings["security"] == "starttls":
+            server.starttls(context=context)
+        if settings["user"]:
+            server.login(settings["user"], settings["password"])
+        yield server
 
 
 def _send(settings, destination, purpose, token):
@@ -72,13 +90,7 @@ def _send(settings, destination, purpose, token):
     minutes = (VERIFY_SECONDS if purpose == "verify_email" else RESET_SECONDS) // 60
     message.set_content(f"Open this link to {'verify your recovery email' if purpose == 'verify_email' else 'reset your password'}:\n\n{url}\n\nThis single-use link expires in {minutes} minutes. If you did not request it, ignore this email.\n")
     try:
-        cls = smtplib.SMTP_SSL if settings["security"] == "ssl" else smtplib.SMTP
-        extra = {"context": ssl.create_default_context()} if settings["security"] == "ssl" else {}
-        with cls(settings["host"], settings["port"], timeout=5, **extra) as server:
-            if settings["security"] == "starttls":
-                server.starttls(context=ssl.create_default_context())
-            if settings["user"]:
-                server.login(settings["user"], settings["password"])
+        with smtp_connection(settings) as server:
             if server.send_message(message):
                 raise ServiceError("The email could not be delivered. Try again later.", 503, code="EMAIL_UNAVAILABLE")
     except (OSError, smtplib.SMTPException):

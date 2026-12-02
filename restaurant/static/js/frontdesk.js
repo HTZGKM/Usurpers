@@ -44,10 +44,29 @@ function mountFrontdeskWorkspace(workspace, navigate, reservationFlow) {
   let filtersTimer;
   let todaysArrivals = 0;
   let focusReadyOrder = false;
+  let focusCloseoutVisit;
   let offerDraft;
   let deskClockOffset = 0;
   let editorTimeRequest = 0;
   let recentTickets = [];
+  const showCloseout = mountShiftCloseout(find("[data-closeout]"), async item => {
+    if (item.kind === "uncleared_table" || item.kind === "waiting_reservation") {
+      tableId = item.table_id;
+      offerDraft = null;
+      bookingId = item.kind === "waiting_reservation" ? item.booking_id : undefined;
+      dateFilter.value = item.kind === "waiting_reservation" ? item.business_date : today();
+      slotFilter.value = phoneFilter.value = "";
+      await update(async () => "");
+      const row = item.kind === "waiting_reservation"
+        ? find('[data-desk-booking="' + item.id + '"]')
+        : find('[data-desk-table="' + tableLabel(item.table_id) + '"]');
+      (row || find("#desk-bookings-title")).focus();
+      return;
+    }
+    focusCloseoutVisit = item.visit_id;
+    selectServiceVisit(item.visit_id);
+    navigate("service");
+  });
 
   dateFilter.value = today();
   find("[data-desk-date]").textContent = today();
@@ -413,6 +432,12 @@ function mountFrontdeskWorkspace(workspace, navigate, reservationFlow) {
       const visit = chosenVisit();
       find("[data-desk-service]").hidden = !visit;
       find("[data-desk-choose-table]").hidden = Boolean(visit) || !seated.length;
+      if (focusCloseoutVisit != null) {
+        const target = visit?.visit_id === focusCloseoutVisit ? find("#desk-service-title") :
+          find('[data-assign-visit="' + focusCloseoutVisit + '"] select');
+        target?.focus();
+        focusCloseoutVisit = undefined;
+      }
       if (!visit) {
         focusReadyOrder = false;
         syncNotice.textContent = "Auto-updates on";
@@ -927,11 +952,15 @@ function mountFrontdeskWorkspace(workspace, navigate, reservationFlow) {
   return (section, focus) => {
     if (view !== section) workspaceNotice.textContent = "";
     view = section;
-    if (view !== "service") focusReadyOrder = false;
+    if (view !== "service") {
+      focusReadyOrder = false;
+      focusCloseoutVisit = undefined;
+    }
     const sections = { reservations: find("[data-desk-reception]"), service: find("[data-desk-service-view]"),
       billing: find("[data-desk-billing]") };
     for (const [key, panel] of Object.entries(sections)) panel.hidden = key !== view;
     find("[data-desk-tasks]").hidden = view !== "reservations";
+    showCloseout(view === "reservations");
     find("[data-desk-waitlist]").hidden = view !== "reservations";
     if (focus) (sections[view].querySelector("h2[tabindex]") ?? find("h1")).focus();
     refresh().catch(error => {

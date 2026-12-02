@@ -44,6 +44,10 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
   <script defer src="{{ url_for('static', filename='js/admin.js') }}"></script>
   {% endif %}
+  {% if role in ('frontdesk', 'admin') %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/closeout.css') }}">
+  <script defer src="{{ url_for('static', filename='js/closeout.js') }}"></script>
+  {% endif %}
   {% if has_cheltenham %}
   <style>
     @font-face {
