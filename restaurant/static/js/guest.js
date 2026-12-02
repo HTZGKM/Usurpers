@@ -474,6 +474,13 @@ function menuView() {
   lastMenuScroll = scrollY;
   app.querySelector("#bag-entry").innerHTML = bagButton();
 }
+function syncMenuPrices(root) {
+  for (const label of root.querySelectorAll("[data-menu-price]")) {
+    const dish = menu.get(label.dataset.menuPrice);
+    label.classList.toggle("sold-out", dish.sold);
+    label.textContent = dish.sold ? "Sold out" : "¥" + dish.price;
+  }
+}
 function scrollToMenuCategory(category, behavior = "instant") {
   const section = document.getElementById("section-" + category);
   const tools = app.querySelector(".menu-tools");
@@ -679,6 +686,17 @@ function leaveDetail() {
     show(false);
   }
 }
+let bagReceiptTimer;
+function announceBagAddition(line) {
+  const receipt = app.querySelector("[data-bag-receipt]");
+  // A modal makes the menu inert. Announce only after the menu is accessible again.
+  dishSheet.addEventListener("close", () => {
+    if (!receipt?.isConnected || dishSheet.open) return;
+    clearTimeout(bagReceiptTimer);
+    receipt.textContent = "Added " + line.quantity + " × " + line.name + " to your bag.";
+    bagReceiptTimer = setTimeout(() => { receipt.textContent = ""; }, 6500);
+  }, { once: true });
+}
 function saveDetailToBag() {
   const line = detailLine();
   const match = state.bag.find((item) =>
@@ -700,6 +718,10 @@ function saveDetailToBag() {
     state.bag.push(line);
   }
   persist();
+  if (!editing) {
+    dishSheet.querySelector('[data-action="add"]').disabled = true;
+    announceBagAddition(line);
+  }
   leaveDetail();
   if (editing) show(false);
 }
@@ -819,6 +841,9 @@ async function runCustomer(control, work) {
           dish.sold = !latest;
           if (latest) dish.price = Number(latest.price);
         }
+        // Keep the next menu visit in sync as well as any rows already on screen.
+        syncMenuPrices(document.getElementById("view-menu").content);
+        syncMenuPrices(app);
         state.bag = restoreMealBag(state.bag, menu);
         persist();
       } catch {
@@ -1273,8 +1298,10 @@ function renderGuestPage(transition = true) {
     detailLineId = null;
   }
   if (page === "Menu" && previousPage === "Menu") {
-    if (dish) showDetail(dish);
-    else {
+    if (dish) {
+      app.querySelector("[data-bag-receipt]").textContent = "";
+      showDetail(dish);
+    } else {
       document.querySelector("#bag-entry").innerHTML = bagButton();
       if (category && !wasDishOpen) scrollToMenuCategory(category);
     }

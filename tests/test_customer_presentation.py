@@ -83,6 +83,19 @@ class CustomerPresentationTests(unittest.TestCase):
         self.assertEqual(response.mimetype, "text/html")
         return client, PageMarkup(response.get_data(as_text=True))
 
+    def test_menu_prices_keep_significant_cents_and_sold_out_label(self):
+        prices = [38.0, 38.5, 38.05, 100000.0, 0.01]
+        dishes = [
+            dict(dish_id=n, dish_name=f"Dish {n}", price=price, is_archived=False,
+                 is_available=True, ingredients="", category="burgers")
+            for n, price in enumerate(prices, start=1)
+        ]
+        dishes.append(dict(dishes[0], dish_id=6, dish_name="Sold dish", is_available=False))
+        with patch("restaurant.presentation.menu_service.get_all_items", return_value=dishes):
+            html = self.app.test_client().get("/").get_data(as_text=True)
+        self.assertEqual(re.findall(r'data-menu-price="[^"]+">([^<]+)<', html),
+                         ["¥38", "¥38.5", "¥38.05", "¥100000", "¥0.01", "Sold out"])
+
     def test_public_has_browsing_templates_and_login_gate(self):
         client, page = self.page()
         self.assertIsNone(page.guest_data["account"])
