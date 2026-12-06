@@ -271,7 +271,7 @@ def request_password_reset(phone, requester):
     return {"message": GENERIC_RESET_MESSAGE}
 
 
-def _consume(db, raw_token, purpose, now):
+def _usable_token(db, raw_token, purpose, now):
     if not isinstance(raw_token, str) or not 32 <= len(raw_token) <= 128:
         raise ServiceError("This link is invalid or expired. Request a new email.", 400, code="TOKEN_INVALID")
     row = db.execute("""SELECT t.*,c.password_hash,c.is_active FROM account_tokens t
@@ -279,6 +279,16 @@ def _consume(db, raw_token, purpose, now):
                      (_digest(raw_token), purpose)).fetchone()
     if not row or row["consumed_at"] is not None or row["expires_at"] <= now or not row["is_active"] or row["password_fingerprint"] != _digest(row["password_hash"]):
         raise ServiceError("This link is invalid or expired. Request a new email.", 400, code="TOKEN_INVALID")
+    return row
+
+
+def check_verification_link(token):
+    with get_connection() as db:
+        _usable_token(db, token, "verify_email", int(time()))
+
+
+def _consume(db, raw_token, purpose, now):
+    row = _usable_token(db, raw_token, purpose, now)
     db.execute("UPDATE account_tokens SET consumed_at=? WHERE token_hash=? AND consumed_at IS NULL", (now, row["token_hash"]))
     return row
 

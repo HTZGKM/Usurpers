@@ -157,6 +157,23 @@ class AccountRecoveryTests(RestaurantTestCase):
         token=self.mail[-1][2]
         response=self.client.get('/auth/verify-email',query_string={'token':token})
         self.assertEqual(response.status_code,200)
+        self.assertIn('Verifying your email…', response.get_data(as_text=True))
         self.assertIsNone(recovery.profile(self.phone)['email'])
         recovery.verify_email(token)
         self.assertEqual(recovery.profile(self.phone)['email'],'first@example.test')
+
+        self.clock.return_value += recovery.SEND_COOLDOWN + 1
+        recovery.request_email_change(self.phone, 'second@example.test', '123456')
+        expired = self.mail[-1][2]
+        self.clock.return_value += recovery.VERIFY_SECONDS
+        for page in (
+            self.client.get('/auth/verify-email', query_string={'token': token}),
+            self.client.post('/auth/verify-email', data={'token': token, 'csrf_token': csrf(self.client)}),
+            self.client.get('/auth/verify-email', query_string={'token': expired}),
+            self.client.get('/auth/verify-email'),
+        ):
+            self.assertEqual(page.status_code, 200)
+            self.assertIn(b'role="alert"', page.data)
+            self.assertIn(b'Open Recovery email in your account', page.data)
+            self.assertIn(b'class="auth-result-action"', page.data)
+            self.assertNotIn(b'type="submit"', page.data)

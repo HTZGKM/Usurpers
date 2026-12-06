@@ -59,9 +59,9 @@ test('orders use table payment and staged preorders explain the wait', () => {
   ].join('\n'), context);
   const item = { status:'waiting', dish_name:'Burger', quantity:1, estimated_ready_at:'2026-11-26 04:30:00' };
   const order = { status:'active', payment_status:'unpaid', order_type:'preorder', visit_id:5, items:[item] };
-  assert.equal(context.orderLines(order)[0].labels[0], 'Scheduled · from 12:30');
-  assert.equal(context.orderLines({ ...order, visit_id:null })[0].labels[0], 'Awaiting seating');
-  assert.equal(context.orderLines({ ...order, items:[{ ...item, kitchen_status:'waiting' }] })[0].labels[0], 'Waiting for kitchen');
+  assert.equal(context.orderLines(order)[0].progress, 'Scheduled · from 12:30');
+  assert.equal(context.orderLines({ ...order, visit_id:null })[0].progress, 'Awaiting seating');
+  assert.equal(context.orderLines({ ...order, items:[{ ...item, kitchen_status:'waiting' }] })[0].progress, 'Waiting for kitchen');
   const body = {};
   context.renderSubmittedOrder(body, { ...order, status:'completed', items:[{ ...item, status:'served' }] });
   assert.doesNotMatch(body.innerHTML, /pay-submitted-order/);
@@ -90,6 +90,51 @@ test('the table bill includes only the open balance for the current visit', () =
   assert.match(context.visitBillMarkup({...bill, totalCents:11250}), /Record ¥112\.5 payment/);
   assert.equal(context.currentVisitBill(null,orders),null);
   assert.doesNotMatch(context.visitBillMarkup(context.currentVisitBill({ visit_id:5 },[orders[3]])),/pay-visit/);
+});
+
+test('open orders refresh when kitchen progress changes and defer updates while a dialog is open', async () => {
+  const previous = { order_id:42, version:1, queued_item_count:0 };
+  let summary = previous;
+  let dialogOpen = false;
+  let openDuringRequest = false;
+  let detailReads = 0;
+  const renders = [];
+  const body = { renderedOrder:{ order_id:42, version:1, items:[] } };
+  const context = vm.createContext({
+    route:() => 'Your table', document:{ hidden:false, querySelector:() => dialogOpen },
+    customerPending:false, customerSyncError:'', customerRefreshVersion:0, customerVisit:null,
+    customerQueue:null, customerBill:null, reservationFlow:false, reservationBase:'/bookings',
+    state:{ bookingHistory:[], orderHistory:[previous] }, bookingRecord:row => row, activeReservation:() => false,
+    app:{ querySelectorAll:() => [{ dataset:{ orderRecord:'42' }, querySelector:() => body }] },
+    restaurantSeating:async () => [],
+    restaurantRequest:async url => {
+      if (url === '/bookings') return { bookings:[] };
+      if (url === '/orders') return { orders:[summary] };
+      if (url === '/waiting-queue/mine') return { queue:null };
+      assert.equal(url, '/orders/42');
+      detailReads++;
+      if (openDuringRequest) dialogOpen = true;
+      return { order:{ order_id:42, version:summary.version, items:[{ status:'waiting' }] } };
+    },
+    visitView:details => renders.push(details.get('42')),
+  });
+  vm.runInContext(section(script('guest.js'), 'const visitUpdatesAllowed =', 'async function runCustomer('), context);
+  const poll = () => context.refreshCustomer({background:true});
+  await poll();
+  assert.equal(detailReads, 0);
+  summary = { ...previous, queued_item_count:1 };
+  openDuringRequest = true;
+  await poll();
+  assert.equal(detailReads, 1);
+  assert.equal(renders.length, 0);
+  assert.equal(context.state.orderHistory[0], previous);
+  dialogOpen = openDuringRequest = false;
+  await poll();
+  assert.equal(detailReads, 2);
+  assert.equal(renders.length, 1);
+  assert.equal(renders[0].items[0].status, 'waiting');
+  await poll();
+  assert.equal(detailReads, 2);
 });
 
 test('a lost order response is recovered with its original key and draft', async () => {

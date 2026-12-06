@@ -5,6 +5,9 @@
 {% block content %}
   {% if form %}<p class="auth-description">{{ explanation }}</p>{% endif %}
   {% if message %}<p class="auth-feedback" role="{{ 'alert' if failed else 'status' }}">{{ message }}</p>{% endif %}
+  {% if failed and not form and request.endpoint == 'auth.verify_recovery_email' %}
+    <p class="auth-description">Open Recovery email in your account to check your verified address or request a new verification email.</p>
+  {% endif %}
   {% if form %}
     {% set pending_messages = {
       'auth.forgot_password': 'Requesting a reset email…',
@@ -25,10 +28,10 @@
     </form>
   {% endif %}
   <nav class="auth-links" aria-label="Account">
-    {% set completed = message and not failed and not form %}
-    <a class="{{ 'auth-result-action' if completed else 'auth-return' }}" href="{{ url_for('home', _anchor='account') }}">
+    {% set return_is_primary = not form and message %}
+    <a class="{{ 'auth-result-action' if return_is_primary else 'auth-return' }}" href="{{ url_for('home', _anchor='account') }}">
       {{ 'Return to my account' if request.endpoint == 'auth.verify_recovery_email' else 'Return to sign in' }}
-      {% if completed %}<span class="forward-arrow" aria-hidden="true"></span>{% endif %}
+      {% if return_is_primary %}<span class="forward-arrow" aria-hidden="true"></span>{% endif %}
     </a>
     {% if request.endpoint == 'auth.reset_customer_password' and (failed or (form and form.token.errors)) %}
       <a class="auth-return" href="{{ url_for('auth.forgot_password') }}">Request a new reset link</a>
