@@ -1,5 +1,5 @@
 {% from 'customer/_guest_journal_entries.html' import stories %}
-{% from 'customer/_guest_parts.html' import cover %}
+{% from 'customer/_guest_parts.html' import cover, action_arrow %}
 
 {% macro journal_section(section) %}
   <section>
@@ -41,7 +41,7 @@
     </article>
     {% endfor %}
     <footer class="journal-feed-footer">
-      <a class="journal-action" href="#Journal/archive">See more <span aria-hidden="true">↗</span></a>
+      <a class="journal-action" href="#Journal/archive">Browse journal archive {{ action_arrow() }}</a>
     </footer>
   </section>
 </template>

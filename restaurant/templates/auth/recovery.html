@@ -1,32 +1,33 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="referrer" content="no-referrer">
-  <title>{{ title }} · Double Portion</title>
-  <link rel="icon" type="image/png" sizes="64x64" href="{{ url_for('static', filename='favicon.png', v='full-mark') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/account-settings.css') }}">
-  {% if form %}{% include 'customer/_wait_assets.html' %}{% endif %}
-</head>
-<body class="recovery-page"><main class="recovery-card">
-  <a href="{{ url_for('home') }}">Double Portion</a>
-  <h1>{{ title }}</h1><p>{{ explanation }}</p>
-  {% if message %}<p role="{{ 'alert' if failed else 'status' }}">{{ message }}</p>{% endif %}
+{% extends 'auth/_layout.html' %}
+{% from 'auth/_field.html' import field_row %}
+{% from 'auth/_signup_password.html' import signup_password %}
+{% block scripts %}{% if form and form.password is defined %}<script defer src="{{ url_for('static', filename='js/signup-password.js') }}"></script>{% endif %}{% endblock %}
+{% block content %}
+  {% if form %}<p class="auth-description">{{ explanation }}</p>{% endif %}
+  {% if message %}<p class="auth-feedback" role="{{ 'alert' if failed else 'status' }}">{{ message }}</p>{% endif %}
   {% if form %}
-  {% set pending_messages = {
-    'auth.forgot_password': 'Requesting a reset email…',
-    'auth.verify_recovery_email': 'Verifying your email…',
-    'auth.reset_customer_password': 'Updating your password…'
-  } %}
-  <form method="post" action="{{ request.path }}" data-wait-message="{{ pending_messages[request.endpoint] }}">
-    {{ form.hidden_tag() }}
-    {% for field in form if field.type not in ('HiddenField','CSRFTokenField','SubmitField') %}
-    <label>{{ field.label.text }} {{ field(autocomplete='new-password' if field.type == 'PasswordField' else 'tel') }}</label>
-    {% endfor %}
-    {% for field_name,errors in form.errors.items() %}{% for error in errors %}<p role="alert">{{ error }}</p>{% endfor %}{% endfor %}
-    {{ form.submit() }}
-  </form>
+    {% set pending_messages = {
+      'auth.forgot_password': 'Requesting a reset email…',
+      'auth.verify_recovery_email': 'Verifying your email…',
+      'auth.reset_customer_password': 'Updating your password…'
+    } %}
+    <form method="post" action="{{ request.path }}" data-wait-message="{{ pending_messages[request.endpoint] }}">
+      {{ form.hidden_tag() }}
+      {% if form.phone_number is defined %}{{ field_row(form.phone_number, 'tel', 'tel') }}{% endif %}
+      {% if form.password is defined %}
+        {{ signup_password(form.password, form.password.id) }}
+        {{ field_row(form.password_confirmation, 'new-password') }}
+      {% endif %}
+      {% for field in form if field.type in ('HiddenField', 'CSRFTokenField') %}
+        {% for error in field.errors %}<p class="account-error" role="alert">{{ error }}</p>{% endfor %}
+      {% endfor %}
+      {{ form.submit() }}
+    </form>
   {% endif %}
-  <p><a href="{{ url_for('home',_anchor='My account') }}">Return to sign in</a> · <a href="{{ url_for('auth.forgot_password') }}">Request a new reset link</a></p>
-</main></body></html>
+  <nav class="auth-links" aria-label="Account">
+    <a class="auth-return" href="{{ url_for('home', _anchor='account') }}">{{ 'Return to my account' if request.endpoint == 'auth.verify_recovery_email' else 'Return to sign in' }}</a>
+    {% if request.endpoint == 'auth.reset_customer_password' and (failed or (form and form.token.errors)) %}
+      <a class="auth-return" href="{{ url_for('auth.forgot_password') }}">Request a new reset link</a>
+    {% endif %}
+  </nav>
+{% endblock %}

@@ -4,18 +4,30 @@
     if (value) value.textContent = name;
     document.dispatchEvent(new CustomEvent('restaurant-profile-updated', {detail:{name}}));
   }
+  function showFeedback(element, message, failed = false) {
+    element.setAttribute('role', failed ? 'alert' : 'status');
+    element.textContent = message;
+  }
+
   async function load(root) {
     if (root.dataset.loading) return;
     root.dataset.loading = 'true';
-    const feedback = root.querySelector('[data-settings-feedback]');
+    const summary = root.querySelector('[data-settings-summary]');
+    const retry = root.querySelector('[data-settings-retry]');
+    const retrying = !retry.hidden;
+    retry.setAttribute('aria-disabled', 'true');
+    if (retrying) summary.textContent = 'Loading account settings…';
     try {
       const [{profile}, {requests}] = await Promise.all([
         restaurantRequest('/auth/settings'), restaurantRequest('/auth/link-requests')
       ]);
       root.querySelector('[name=name]').value = profile.name;
       showName(root, profile.name);
-      root.querySelector('[data-settings-summary]').textContent = profile.email
+      summary.dataset.verified = String(Boolean(profile.email));
+      summary.textContent = profile.email
         ? 'Verified recovery email: ' + profile.email : 'No verified recovery email. Bind one before you need to recover your password.';
+      if (retrying && document.activeElement === retry) root.querySelector('summary').focus();
+      retry.hidden = true;
       const list = root.querySelector('[data-account-link-requests]');
       list.replaceChildren();
       if (requests.length) {
@@ -31,7 +43,7 @@
           [request.booking_date, time, request.party_size + ' guests'].filter(Boolean).join(' · ');
         article.append(summary);
         for (const action of ['confirm','decline']) {
-          const button = document.createElement('button'); button.type = 'button'; button.className = 'secondary';
+          const button = document.createElement('button'); button.type = 'button'; button.className = action === 'confirm' ? 'primary' : 'secondary';
           button.textContent = action === 'confirm' ? 'Confirm this is mine' : 'Decline';
           button.dataset.linkAction = action; button.dataset.linkId = request.link_id;
           if (request.version != null) button.dataset.version = request.version;
@@ -39,8 +51,14 @@
         }
         list.append(article);
       }
-    } catch (error) { feedback.textContent = error.message; }
-    finally { delete root.dataset.loading; }
+    } catch (error) {
+      delete summary.dataset.verified;
+      summary.textContent = 'Account settings could not be loaded. ' + error.message;
+      retry.hidden = false;
+    } finally {
+      retry.removeAttribute('aria-disabled');
+      delete root.dataset.loading;
+    }
   }
   document.addEventListener('submit', async event => {
     const form = event.target.closest('[data-profile-settings],[data-email-settings]');
@@ -55,13 +73,18 @@
     const finishWaiting = beginCustomerWait(nameForm ? 'Saving your name…' : 'Sending verification email…');
     try {
       const result = await restaurantRequest(nameForm ? '/auth/profile' : '/auth/recovery-email', Object.fromEntries(new FormData(form)));
-      feedback.textContent = result.message || 'Name saved. It applies to future reservations; existing contact records are preserved.';
+      showFeedback(feedback, result.message || 'Name saved. It applies to future reservations; existing contact records are preserved.');
       if (nameForm) showName(root, result.name);
       if (!nameForm) form.elements.current_password.value = '';
-    } catch (error) { feedback.textContent = error.message; }
+    } catch (error) { showFeedback(feedback, error.message, true); }
     finally { finishWaiting(); button.disabled = false; feedback.focus(); }
   });
   document.addEventListener('click', async event => {
+    const retry = event.target.closest('[data-settings-retry]');
+    if (retry) {
+      await load(retry.closest('[data-account-settings]'));
+      return;
+    }
     const button = event.target.closest('[data-link-action]');
     if (!button || button.disabled) return;
     const root = button.closest('[data-account-settings]'); button.disabled = true;
@@ -70,9 +93,9 @@
     try {
       await restaurantRequest('/auth/link-requests/' + button.dataset.linkId + '/' + button.dataset.linkAction,
         button.dataset.version ? {expected_version:button.dataset.version} : {});
-      feedback.textContent = button.dataset.linkAction === 'confirm' ? 'Account link confirmed. Refresh your visit to see its records.' : 'Link request declined.';
+      showFeedback(feedback, button.dataset.linkAction === 'confirm' ? 'Account link confirmed. Refresh your visit to see its records.' : 'Link request declined.');
       await load(root);
-    } catch (error) { feedback.textContent = error.message; button.disabled = false; }
+    } catch (error) { showFeedback(feedback, error.message, true); button.disabled = false; }
     finally { finishWaiting(); feedback.focus(); }
   });
   function mount() {

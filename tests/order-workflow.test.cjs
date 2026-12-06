@@ -86,7 +86,8 @@ test('the table bill includes only the open balance for the current visit', () =
   const bill = context.currentVisitBill({ visit_id:5 }, orders.map(order => ({...order, items:[{status:"served"}]})));
   assert.equal(bill.totalCents,11200);
   assert.deepEqual(Array.from(bill.orderIds),[9005,9006,9007]);
-  assert.match(context.visitBillMarkup(bill), /3 unpaid orders for this visit.*Record ¥112\.00 payment/);
+  assert.match(context.visitBillMarkup(bill), /3 unpaid orders for this visit.*Record ¥112 payment/);
+  assert.match(context.visitBillMarkup({...bill, totalCents:11250}), /Record ¥112\.5 payment/);
   assert.equal(context.currentVisitBill(null,orders),null);
   assert.doesNotMatch(context.visitBillMarkup(context.currentVisitBill({ visit_id:5 },[orders[3]])),/pay-visit/);
 });

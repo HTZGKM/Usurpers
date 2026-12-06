@@ -1,0 +1,13 @@
+{% macro field_row(field, autocomplete, inputmode=none) -%}
+<div class="account-field">
+  <label class="field" for="{{ field.id }}">
+    {{ field.label.text }}
+    {{ field(autocomplete=autocomplete, inputmode=inputmode or false, aria_describedby=(field.id ~ '-error') if field.errors else false, aria_invalid='true' if field.errors else false) }}
+  </label>
+  {% if field.errors %}
+    <div class="account-error" id="{{ field.id }}-error" role="alert">
+      {% for error in field.errors %}<p data-form-error="{{ field.name }}">{{ error }}</p>{% endfor %}
+    </div>
+  {% endif %}
+</div>
+{%- endmacro %}

@@ -22,7 +22,7 @@ def restaurant_date_in(days):
 
 
 def csrf(client):
-    page = client.get("/auth/login").get_data(as_text=True)
+    page = client.get("/auth/register").get_data(as_text=True)
     return re.search(r'name="csrf_token"[^>]*value="([^"]+)"', page)[1]
 
 

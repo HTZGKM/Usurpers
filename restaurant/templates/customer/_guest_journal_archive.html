@@ -27,7 +27,7 @@
       <h2 id="archive-title-{{ story.slug }}">{{ story.title }}</h2>
       <p>{{ story.intro }}</p>
       <details>
-        <summary aria-label="Read post: {{ story.title }}">Read post</summary>
+        <summary><span class="read-story">Read post</span><span class="close-story">Collapse post</span><span class="sr-only"> — {{ story.title }}</span></summary>
         {% for title, body in story.body %}
         <section>
           <h3>{{ title }}</h3>
