@@ -1,18 +1,23 @@
 <section class="account-settings" data-account-settings aria-label="Account settings">
   <h3>Account settings</h3>
-  <p data-settings-summary role="status">Loading account settings…</p>
-  <form data-profile-settings class="account-form">
-    <label>Name<input name="name" required maxlength="100" autocomplete="name"></label>
+  <form data-profile-settings class="account-form settings-name">
+    <label class="field">Reservation name<input name="name" required maxlength="100" autocomplete="name"></label>
     <button type="submit" class="secondary">Save name</button>
   </form>
-  <details><summary>Bind or change recovery email</summary>
-    <p>Your current email stays active until you verify the new address. Your sign-in phone number cannot be changed here.</p>
-    <form data-email-settings class="account-form">
-      <label>Recovery email<input type="email" name="email" required maxlength="254" autocomplete="email"></label>
-      <label>Current password<input type="password" name="current_password" required maxlength="128" autocomplete="current-password"></label>
-      <button type="submit" class="secondary">Send verification email</button>
-    </form>
-  </details>
-  <p data-settings-feedback role="alert" tabindex="-1"></p>
+  <section class="settings-security" aria-labelledby="settings-email-title">
+    <h4 id="settings-email-title">Recovery email</h4>
+    <p data-settings-summary role="status">Loading account settings…</p>
+    <button type="button" class="secondary settings-retry" data-settings-retry hidden>Retry</button>
+    <details>
+      <summary>Bind or change recovery email</summary>
+      <p>Your current email stays active until you verify the new address.</p>
+      <form data-email-settings class="account-form">
+        <label class="field">Recovery email<input type="email" name="email" required maxlength="254" autocomplete="email"></label>
+        <label class="field">Current account password<input type="password" name="current_password" required maxlength="128" autocomplete="current-password"></label>
+        <button type="submit" class="primary">Send verification email</button>
+      </form>
+    </details>
+  </section>
+  <p data-settings-feedback role="status" tabindex="-1"></p>
   <section data-account-link-requests aria-label="Front desk account link requests"></section>
 </section>

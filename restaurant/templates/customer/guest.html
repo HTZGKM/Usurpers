@@ -17,6 +17,8 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/guest-type.css') }}">
   {% if not staff_links %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/guest-ember.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/guest-visit.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/guest-order-controls.css') }}">
   {% include 'customer/_wait_assets.html' %}
   <style>
     @font-face {
@@ -112,12 +114,12 @@
     <template id="view-delivery">{% include 'customer/_guest_delivery.html' %}</template>
     <template id="view-table">
       {{ cover('account-cover','Your visit') }}
-      {% call panel('Dine-in','Your visit') %}
+      {% call panel(none, 'Your visit' if account else 'Access your visit') %}
         {% if account %}
-          <div data-details></div>
+          <div class="visit-current" data-details></div>
           <div class="guest-history" data-visit-history></div>
         {% else %}
-          <div class="visit-access">
+          <div class="visit-access visit-sign-in">
             <p>Sign in to view your reservations, orders and bag.</p>
             {{ button('Sign in to view your visit', 'customer-sign-in', 'primary') }}
           </div>

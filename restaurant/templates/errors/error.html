@@ -50,7 +50,7 @@
     <h1>{{ title }}</h1>
     <p>{{ message }}</p>
     {% if status == 401 %}
-      <a class="action" href="{{ url_for('auth.login') }}">Sign in</a>
+      <a class="action" href="{{ url_for('home', _anchor='account') }}">Sign in</a>
     {% else %}
       <a class="action" href="{{ url_for('home') }}">Back to the restaurant</a>
     {% endif %}

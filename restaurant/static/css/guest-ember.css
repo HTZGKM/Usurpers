@@ -15,7 +15,8 @@
   --ember-muted: #aaa69c;
   --ember-gold: #c9b892;
   --ember-rule: #292929;
-  --ember-control-rule: #484848;
+  --ember-control-rule: #6a6153;
+  --ember-control-surface: #191713;
   --guest-gold: var(--ember-ink);
   --guest-rule: var(--ember-rule);
   --ember-display: 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
@@ -27,6 +28,8 @@
   font: 400 16px/1.6 var(--ember-reading);
 }
 .guest-public ::selection { background: var(--ember-gold); color: var(--ember-base); }
+/* A control's layout must not expose actions that are unavailable in this state. */
+.guest-public [hidden]:not([hidden="until-found"]) { display: none !important; }
 .guest-public :is(button, a, input, select, textarea):focus-visible {
   outline: 2px solid var(--ember-gold); outline-offset: 4px;
 }
@@ -80,8 +83,8 @@
 }
 .guest-public .ember-invitation {
   display: inline-flex; align-items: center; gap: 30px; min-height: 44px;
-  padding: 0 0 6px; color: var(--ember-ink); font: 400 16px/1.4 var(--ember-reading);
-  border-bottom: 1px solid var(--ember-gold); border-radius: 0; /* taste-skill-ignore: restrained rules match the requested Qitchen reference. */
+  padding: 10px 18px; background: var(--ember-ink); color: var(--ember-base);
+  border: 1px solid var(--ember-ink); border-radius: 4px; font: 600 15px/1.4 var(--ember-reading);
 }
 .guest-public .ember-invitation::after { content: '→'; font-size: 23px; transition: transform 240ms; }
 .guest-public .ember-invitation:hover::after { transform: translateX(6px); }
@@ -132,7 +135,22 @@
 .guest-public .panel > .context { color: var(--ember-muted); font: 400 13px/1.5 var(--ember-reading); letter-spacing: .04em; }
 .guest-public .panel > p { color: var(--ember-ink); }
 .guest-public :is(.primary, .choice, .secondary) { min-height: 44px; border-radius: 4px; }
-.guest-public .primary { background: var(--ember-ink); color: var(--ember-base); font-size: 14px; font-weight: 500; padding: 14px 20px; }
+.guest-public .primary {
+  background: var(--ember-ink); color: var(--ember-base);
+  font: 600 14px/1.4 var(--ember-reading); padding: 13px 20px;
+}
+.guest-public .secondary {
+  background: var(--ember-control-surface); color: var(--ember-ink);
+  border: 1px solid var(--ember-control-rule); margin-inline: 0; padding: 9px 14px;
+  font: 500 14px/1.45 var(--ember-reading); text-align: center;
+}
+.guest-public .secondary:enabled:hover { background: #2b271f; border-color: var(--ember-gold); }
+.guest-public :is(.primary,.secondary,.choice):disabled { opacity: .55; cursor: not-allowed; }
+.guest-public .action-arrow { inline-size: 24px; block-size: 24px; flex: none; }
+.guest-public .sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
 .guest-public .primary:hover:not(:disabled) { background: #fff8e7; color: var(--ember-base); }
 .guest-public :is(.field input, .field select, textarea) {
   background: var(--ember-surface); border-color: var(--ember-control-rule); border-radius: 4px; min-height: 48px;
@@ -150,7 +168,7 @@
   border: 0; background: var(--ember-base); padding: 12px 0; backdrop-filter: none; /* taste-skill-ignore: removes inherited glass. */
 }
 .guest-public .menu-list .choice { font-size: 11px; min-height: 36px; padding-inline: 11px; border-color: var(--ember-rule); color: var(--ember-muted); }
-.guest-public .menu-list .choice[aria-current="location"] { background: var(--ember-surface); color: var(--ember-ink); border-color: var(--ember-control-rule); }
+.guest-public .menu-list .choice[aria-current="location"] { background: var(--ember-ink); color: var(--ember-base); border-color: var(--ember-ink); font-weight: 600; }
 .guest-public .menu-list .menu-section { padding-top: 0; margin-top: 48px; scroll-margin-top: 88px; }
 .guest-public .menu-list h2 { display: flex; align-items: center; gap: 20px; font: 400 32px/1.2 var(--menu-display); letter-spacing: .03em; margin-bottom: 36px; }
 .guest-public .menu-list h2::before, .guest-public .menu-list h2::after { content: ''; flex: 0 1 36px; height: 1px; background: var(--ember-rule); transform: none; } /* taste-skill-ignore: restrained rules match the requested Qitchen reference. */
@@ -168,7 +186,7 @@
 .guest-public .menu-list .row .desc { font: 300 14px/1.6 var(--menu-reading); color: var(--ember-muted); margin-top: 8px; }
 .guest-public .menu-list .cost { flex: none; color: var(--ember-ink); }
 .guest-public .menu-list .cost.sold-out { font: 400 11px/1.4 var(--ember-reading); letter-spacing: .02em; }
-.guest-public .menu-list .row:hover { background: var(--ember-base); }
+.guest-public .menu-list .row:is(:hover, :focus-visible) { background: var(--ember-surface); }
 .guest-public .menu-list .row:hover .dish-title { color: var(--ember-gold); }
 .guest-public .bag-receipt {
   position: fixed; z-index: 3; right: var(--ember-edge); bottom: max(var(--ember-edge), env(safe-area-inset-bottom));
@@ -195,6 +213,34 @@
 .guest-public .dish-modal .stepper button { font-size: 20px; }
 .guest-public .dish-description { font-family: var(--ember-reading); font-size: 15px; color: var(--ember-muted); }
 .guest-public .delivery-grid { gap: var(--ember-edge); }
+.guest-public .delivery-links { display: grid; gap: 9px; margin-top: 20px; }
+.guest-public .delivery-links > button, .guest-public .journal-action {
+  display: inline-flex; align-items: center; justify-content: space-between;
+  gap: 10px; margin: 0; padding: 10px 14px; text-align: start;
+}
+.guest-public .delivery-hours dd, .guest-public .delivery-area .delivery-availability {
+  padding: 2px 9px; border-radius: 3px; background: #252219; color: #ddcba4;
+  font: 500 13px/1.5 var(--ember-reading);
+}
+.guest-public .journal-action { background: var(--ember-control-surface); font-weight: 600; }
+.guest-public .archive-directory button {
+  padding: 8px 10px; border-inline-start: 2px solid var(--ember-control-rule); margin-block: 3px;
+  background: var(--ember-surface); color: var(--ember-ink); border-radius: 0 4px 4px 0;
+}
+.guest-public .archive-directory button:hover { border-color: var(--ember-gold); background: var(--ember-control-surface); }
+.guest-public .archive-post summary {
+  display: flex; align-items: center; gap: 14px; padding: 8px 14px; margin-top: 14px;
+  border: 1px solid var(--ember-control-rule); background: var(--ember-control-surface);
+  border-radius: 4px; font: 500 14px/1.4 var(--ember-reading); list-style: none;
+}
+.guest-public .archive-post summary::-webkit-details-marker { display: none; }
+.guest-public .archive-post summary::after {
+  content: ''; inline-size: 7px; block-size: 7px; border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
+.guest-public .archive-post details[open] > summary::after { transform: rotate(225deg); }
+.guest-public .archive-post .close-story, .guest-public .archive-post details[open] .read-story { display: none; }
+.guest-public .archive-post details[open] .close-story { display: inline; }
 .guest-public .delivery-panel { padding: clamp(22px, 3vw, 42px); }
 .guest-public .delivery-panel h2 { font-size: clamp(24px, 2.2vw, 32px); }
 .guest-public .journal-feed { padding: clamp(26px, 3.8vw, 60px); }

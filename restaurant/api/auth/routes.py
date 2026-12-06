@@ -40,8 +40,10 @@ def current_account():
 
 @auth_bp.route("/login", methods=["GET", "POST"])
 def login():
-    if request.method == "POST":
-        require_form_request()
+    account_url = url_for("home", _anchor="account")
+    if request.method != "POST":
+        return redirect(account_url)
+    require_form_request()
     form = LoginForm()
     if form.validate_on_submit():
         token = session_service.sign_in(form.account.data, form.password.data, session.get("session_token"))
@@ -53,9 +55,12 @@ def login():
                 section = "account" if user["role"] == "customer" else "workspace"
                 return redirect(url_for("home", _anchor=section), code=303)
         form.account.errors.append("Invalid account or password.")
-    return render_template(
-        "auth/form.html", form=form, title="Log In", endpoint="auth.login"
-    )
+    if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+        return jsonify(errors=form.errors), 422
+    for field_name, errors in form.errors.items():
+        for error in errors:
+            flash("Your form has expired. Refresh and sign in again." if field_name == "csrf_token" else error, "error")
+    return redirect(account_url, code=303)
 
 
 @auth_bp.route("/register", methods=["GET", "POST"])
@@ -78,12 +83,11 @@ def register():
             form.phone_number.errors.append("This phone number is already registered.")
         else:
             flash("Your account was created. Please log in.", "success")
-            return redirect(url_for("auth.login"), code=303)
+            return redirect(url_for("home", _anchor="account"), code=303)
     return render_template(
         "auth/form.html",
         form=form,
         title="Create a Customer Account",
-        endpoint="auth.register",
     )
 
 
@@ -103,7 +107,7 @@ def logout():
         return ("Invalid logout request.", 400)
     session_service.revoke_session(session.get("session_token"))
     session.clear()
-    return redirect(url_for("auth.login"), code=303)
+    return redirect(url_for("home", _anchor="account"), code=303)
 
 
 @auth_bp.get("/settings")

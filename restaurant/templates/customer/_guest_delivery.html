@@ -1,3 +1,4 @@
+{% from 'customer/_guest_parts.html' import action_arrow %}
 {{ cover('delivery-cover', 'Delivery', 'Pizza in a partly open takeaway box on a dark marble counter') }}
 <div class="delivery-grid">
   <section class="panel delivery-panel" aria-labelledby="delivery-hours">
@@ -14,14 +15,14 @@
   <section class="panel delivery-panel delivery-area" aria-labelledby="delivery-area">
     <span class="delivery-pin" aria-hidden="true"></span>
     <h2 id="delivery-area">Service area</h2>
-    <p>Coming soon</p>
+    <p class="delivery-availability">Coming soon</p>
   </section>
   <section class="panel delivery-panel" aria-labelledby="delivery-kitchen">
     <h2 class="delivery-heading" id="delivery-kitchen">From the kitchen</h2>
     <p>For now, join us for burgers and pizza at the restaurant.</p>
     <div class="delivery-links">
-      <button type="button" class="secondary" data-action="Menu">Explore the menu <span aria-hidden="true">↗</span></button>
-      <button type="button" class="secondary" data-action="Book a table">Book a table <span aria-hidden="true">↗</span></button>
+      <button type="button" class="primary" data-action="Menu">Explore the menu {{ action_arrow() }}</button>
+      <button type="button" class="secondary" data-action="Book a table">Book a table {{ action_arrow() }}</button>
     </div>
   </section>
 </div>

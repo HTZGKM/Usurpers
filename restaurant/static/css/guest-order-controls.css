@@ -1,0 +1,159 @@
+.guest-public .dish-choice input {
+  appearance: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  border: 1px solid var(--ember-muted);
+  border-radius: .22rem;
+  display: grid;
+  place-content: center;
+  background: var(--ember-base);
+}
+.guest-public .dish-choice input[type="radio"] { border-radius: 50%; }
+.guest-public .dish-choice input:checked { border-color: var(--ember-gold); }
+.guest-public .dish-choice input[type="radio"]:checked::after {
+  content: "";
+  width: .54rem;
+  height: .54rem;
+  border-radius: 50%;
+  background: var(--ember-gold);
+}
+.guest-public .dish-choice input[type="checkbox"]:checked {
+  background: var(--ember-gold);
+}
+.guest-public .dish-choice input[type="checkbox"]:checked::after {
+  content: "";
+  width: .3rem;
+  height: .6rem;
+  border: solid var(--ember-base);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-1px) rotate(45deg);
+}
+.guest-public .dish-choice:has(:focus-visible) { outline: 2px solid var(--ember-gold); outline-offset: 2px; }
+.guest-public .dish-modal .close {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font: 400 24px/1 var(--ember-reading);
+}
+.guest-public .stepper {
+  width: max-content;
+  gap: 0;
+  border: 1px solid var(--ember-control-rule);
+  border-radius: 8px;
+  background: var(--ember-surface);
+}
+.guest-public .stepper :is(b, input) {
+  min-width: 2.25rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.guest-public .stepper button,
+.guest-public dialog .stepper button:not(.close) {
+  display: grid;
+  place-content: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  font: 400 20px/1 var(--ember-reading);
+}
+.guest-public .stepper button:disabled { opacity: .4; }
+.guest-public .restaurant-order-dialog,
+.guest-public .guest-order-confirm {
+  padding: clamp(20px, 4vw, 32px);
+  border-color: var(--ember-control-rule);
+  background: var(--ember-panel);
+  color: var(--ember-ink);
+}
+.guest-public .guest-order-confirm { width: min(28rem, calc(100% - 2rem)); }
+.guest-public :is(.restaurant-order-dialog, .guest-order-confirm) h2 {
+  margin: 0 0 1rem;
+  font: 400 clamp(1.75rem, 4vw, 2.5rem)/1.1 var(--ember-display);
+}
+.guest-public .restaurant-order-fields fieldset {
+  gap: 1rem;
+  margin: 0;
+  border-color: var(--ember-rule);
+  padding: 1rem;
+  background: var(--ember-surface);
+}
+.guest-public .restaurant-order-fields label,
+.guest-public .order-quantity-field {
+  display: grid;
+  gap: .4rem;
+  font: 500 .9rem/1.4 var(--ember-reading);
+}
+.guest-public :is(.restaurant-order-fields, .restaurant-inline-form) select,
+.guest-public .restaurant-order-fields textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: .6rem .8rem;
+  border: 1px solid var(--ember-control-rule);
+  border-radius: 5px;
+  background-color: var(--ember-base);
+  color: var(--ember-ink);
+  font: 400 1rem/1.4 var(--ember-reading);
+}
+.guest-public :is(.restaurant-order-fields, .restaurant-inline-form) select {
+  appearance: none;
+  padding-inline-end: 2.5rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%23c9b892' stroke-width='1.6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right .8rem center;
+  background-size: 1rem;
+}
+.guest-public .restaurant-order-fields textarea { resize: vertical; }
+.guest-public .stepper input[type="number"] {
+  appearance: textfield;
+  width: 2.6rem;
+  min-height: 40px;
+  border: 0;
+  background: transparent;
+  color: var(--ember-ink);
+  font: 500 1rem/1 var(--ember-reading);
+}
+.guest-public .stepper input::-webkit-inner-spin-button { appearance: none; }
+.guest-public .restaurant-order-actions,
+.guest-public .guest-order-confirm form {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-top: 1.25rem;
+}
+.guest-public :is(.restaurant-order-dialog, .guest-order-confirm) button:not(.close):not([data-step]) {
+  width: auto;
+  margin: 0;
+  padding: .65rem 1rem;
+  font: 500 .9rem/1.35 var(--ember-reading);
+}
+.guest-public :is(.restaurant-order-dialog, .guest-order-confirm) .secondary {
+  color: var(--ember-ink);
+  border: 1px solid var(--ember-control-rule);
+  background: transparent;
+}
+.guest-public .restaurant-order-fields [data-remove-order-line] { justify-self: start; }
+.guest-public .visit .panel .order-destructive,
+.guest-public .restaurant-order-fields [data-remove-order-line],
+.guest-public .guest-order-confirm .order-destructive {
+  color: #f2bcb2;
+  background: #2b1d1a;
+  border: 1px solid #8c6058;
+}
+.guest-public .order-loading { color: var(--ember-muted); }
+.guest-public .guest-status:is([data-status="refunded"], [data-status="partially_refunded"]) {
+  --status-background: #202c31;
+  --status-border: #71959f;
+  --status-text: #c5e0e6;
+}
+.guest-public .order-load-error, .guest-public .restaurant-order-dialog [role="alert"] { color: #f2bcb2; }
+.guest-public .order-record-total, .guest-public .order-line-amount { font-variant-numeric: tabular-nums; }
+@media (forced-colors: active) {
+  .guest-public .dish-choice input,
+  .guest-public :is(.restaurant-order-fields, .restaurant-inline-form) select { appearance: auto; }
+  .guest-public .dish-choice input:checked::after { content: none; }
+}

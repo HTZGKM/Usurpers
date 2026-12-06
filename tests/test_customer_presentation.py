@@ -96,6 +96,26 @@ class CustomerPresentationTests(unittest.TestCase):
         self.assertEqual(re.findall(r'data-menu-price="[^"]+">([^<]+)<', html),
                          ["¥38", "¥38.5", "¥38.05", "¥100000", "¥0.01", "Sold out"])
 
+    def test_old_sign_in_route_and_failed_submissions_use_the_account_screen(self):
+        client, page = self.page()
+        redirect = client.get("/auth/login")
+        self.assertEqual((redirect.status_code, redirect.location), (302, "/#account"))
+        token = next(attrs["value"] for _, attrs in page.elements if attrs.get("id") == "guest-login-csrf")
+        fields = {"csrf_token": token, "account": "invalid-user", "password": "invalid-password"}
+        response = client.post("/auth/login", data=fields)
+        self.assertEqual((response.status_code, response.location), (303, "/#account"))
+        branded = client.get(response.location).get_data(as_text=True)
+        self.assertIn("guest-login-account", branded)
+        self.assertIn("Invalid account or password.", branded)
+
+        headers = {"X-Requested-With": "XMLHttpRequest"}
+        rejected = client.post("/auth/login", data=fields, headers=headers)
+        self.assertEqual(rejected.status_code, 422)
+        self.assertIn("Invalid account or password.", rejected.json["errors"]["account"])
+        expired = client.post("/auth/login", data={**fields, "csrf_token": "invalid"}, headers=headers)
+        self.assertEqual(expired.status_code, 422)
+        self.assertIn("csrf_token", expired.json["errors"])
+
     def test_native_customer_forms_identify_the_pending_request(self):
         client = self.app.test_client()
         for path, message in {
@@ -214,7 +234,7 @@ class CustomerPresentationTests(unittest.TestCase):
 
     def test_rendered_pages_have_browser_security_headers(self):
         client, _ = self.page()
-        for path in ("/", "/auth/login"):
+        for path in ("/", "/auth/register"):
             with self.subTest(path=path):
                 response = client.get(path)
                 policy = response.headers["Content-Security-Policy"]

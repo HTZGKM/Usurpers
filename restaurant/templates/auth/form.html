@@ -1,38 +1,15 @@
+{% extends 'auth/_layout.html' %}
+{% from 'auth/_field.html' import field_row %}
 {% from 'auth/_signup_password.html' import signup_password %}
-{% set signing_up = endpoint == 'auth.register' %}
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ title }} · Double Portion</title>
-  {% if signing_up %}
-  {% include 'customer/_wait_assets.html' %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/account-settings.css') }}">
-  <script defer src="{{ url_for('static', filename='js/signup-password.js') }}"></script>
-  {% endif %}
-  <link rel="icon" type="image/png" sizes="64x64" href="{{ url_for('static', filename='favicon.png', v='full-mark') }}">
-</head>
-<body{% if signing_up %} class="recovery-page"{% endif %}>
-  <main{% if signing_up %} class="recovery-card"{% endif %}>
-    <h1>{{ title }}</h1>
-    {% for message in get_flashed_messages() %}<p role="status">{{ message }}</p>{% endfor %}
-    <form action="{{ url_for(endpoint) }}" method="post"{% if signing_up %} data-wait-message="Creating your account…"{% endif %}>
-      {{ form.hidden_tag() }}
-      {% for field in form if field.type not in ('CSRFTokenField', 'HiddenField', 'SubmitField') %}
-        {% if signing_up and field.name == 'password' %}
-          {{ signup_password(field, field.id) }}
-        {% else %}
-          <p>{{ field.label }} {{ field() }}</p>
-        {% endif %}
-      {% endfor %}
-      {% for field_name, errors in form.errors.items() if not (signing_up and field_name == 'password') %}{% for error in errors %}
-        <p role="alert" data-form-error="{{ field_name }}">{{ error }}</p>
-      {% endfor %}{% endfor %}
-      {{ form.submit() }}
-    </form>
-    <p><a href="{{ url_for('auth.register') if endpoint == 'auth.login' else url_for('auth.login') }}">{{ 'Create an account' if endpoint == 'auth.login' else 'Sign in' }}</a></p>
-    <a href="{{ url_for('home', _anchor='home') }}">The restaurant</a>
-  </main>
-</body>
-</html>
+{% block scripts %}<script defer src="{{ url_for('static', filename='js/signup-password.js') }}"></script>{% endblock %}
+{% block content %}
+  <form action="{{ url_for('auth.register') }}" method="post" data-wait-message="Creating your account…">
+    {{ form.hidden_tag() }}
+    {{ field_row(form.name, 'name') }}
+    {{ field_row(form.phone_number, 'tel', 'tel') }}
+    {{ signup_password(form.password, form.password.id) }}
+    {% for error in form.csrf_token.errors %}<p class="account-error" role="alert" data-form-error="csrf_token">{{ error }}</p>{% endfor %}
+    {{ form.submit() }}
+  </form>
+  <a class="auth-return" href="{{ url_for('home', _anchor='account') }}">Already have an account? Sign in</a>
+{% endblock %}

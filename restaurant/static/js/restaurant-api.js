@@ -65,6 +65,34 @@ async function restaurantRefreshOperations() {
 
 const pendingRestaurantSubmissions = new Map();
 
+function confirmGuestOrder(title, description, keep, proceed, destructive = false) {
+  const dialog = document.createElement("dialog");
+  dialog.className = "guest-order-confirm";
+  dialog.setAttribute("role", "alertdialog");
+  dialog.setAttribute("aria-labelledby", "order-confirm-title");
+  dialog.setAttribute("aria-describedby", "order-confirm-description");
+  dialog.innerHTML = '<h2 id="order-confirm-title"></h2><p id="order-confirm-description"></p>' +
+    '<form method="dialog"><button class="secondary" value="keep" autofocus></button>' +
+    '<button class="primary" value="proceed"></button></form>';
+  dialog.querySelector("h2").textContent = title;
+  dialog.querySelector("p").textContent = description;
+  dialog.querySelector('[value="keep"]').textContent = keep;
+  const action = dialog.querySelector('[value="proceed"]');
+  action.textContent = proceed;
+  action.classList.toggle("order-destructive", destructive);
+  return new Promise(resolve => {
+    const dismiss = () => dialog.close("keep");
+    dialog.addEventListener("close", () => {
+      window.removeEventListener("hashchange", dismiss);
+      dialog.remove();
+      resolve(dialog.returnValue === "proceed");
+    }, { once: true });
+    window.addEventListener("hashchange", dismiss);
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+}
+
 async function restaurantSubmitOnce(path, fields) {
   const actor = JSON.parse(document.querySelector("#guest-data").textContent).account;
   const scope = "double-portion-submit:" + actor.role + ":" + actor.username + ":" + path + ":" + (fields.visit_id ?? "");
@@ -73,8 +101,12 @@ async function restaurantSubmitOnce(path, fields) {
   try { pending ??= JSON.parse(sessionStorage.getItem(scope)); } catch {}
   const wasUnconfirmed = Boolean(pending);
   const recoveredPrevious = Boolean(pending && JSON.stringify(pending.body) !== JSON.stringify(body));
-  if (recoveredPrevious && !window.confirm("A previous submission is unconfirmed. Retry its original details before sending this draft?")) {
-    throw new Error("The previous submission is still unconfirmed. Your current draft is available to review.");
+  if (recoveredPrevious) {
+    const message = "A previous submission is unconfirmed. Retry its original details before sending this draft?";
+    const retry = actor.role === "customer"
+      ? await confirmGuestOrder("Retry previous order?", message, "Keep reviewing", "Retry previous order")
+      : window.confirm(message);
+    if (!retry) throw new Error("The previous submission is still unconfirmed. Your current draft is available to review.");
   }
   pending ??= { body, key: crypto.randomUUID() };
   pendingRestaurantSubmissions.set(scope, pending);
@@ -139,6 +171,7 @@ function restaurantCancelledItems(items) {
 }
 
 function restaurantOrderEditor(order, path, menuItems, onSaved) {
+  const guestEditor = path.startsWith("/orders/");
   const dialog = document.createElement("dialog");
   dialog.className = "restaurant-order-dialog";
   dialog.setAttribute("aria-label", "Edit order #" + order.order_id);
@@ -175,12 +208,19 @@ function restaurantOrderEditor(order, path, menuItems, onSaved) {
   };
   const allowed = new Map(menuItems.map(item => [item.dish_id, item.dish_name]));
   const prices = new Map(menuItems.map(item => [item.dish_id, Number(item.price)]));
-  const choiceLabel = (id, name) => Number.isFinite(prices.get(id)) ? name + " · ¥" + prices.get(id).toFixed(2) : name;
+  const choiceLabel = (id, name) => Number.isFinite(prices.get(id))
+    ? name + " · ¥" + (guestEditor ? prices.get(id) : prices.get(id).toFixed(2)) : name;
   function appendLine(item = {}) {
     const row = document.createElement("fieldset");
     row.innerHTML = '<label>Dish<select name="dish" required></select></label>' +
-      '<label>Quantity<input name="qty" type="number" min="1" max="99" required></label>' +
-      '<label>Kitchen note<input name="note" maxlength="200"></label>' +
+      (guestEditor
+        ? '<div class="order-quantity-field"><span>Quantity</span><div class="stepper">' +
+          '<button type="button" aria-label="Decrease quantity" data-step="-1">−</button>' +
+          '<input aria-label="Quantity" name="qty" type="number" min="1" max="99" required>' +
+          '<button type="button" aria-label="Increase quantity" data-step="1">+</button></div></div>' +
+          '<label>Kitchen note (optional)<textarea rows="2" name="note" maxlength="200"></textarea></label>'
+        : '<label>Quantity<input name="qty" type="number" min="1" max="99" required></label>' +
+          '<label>Kitchen note<input name="note" maxlength="200"></label>') +
       '<button type="button" class="secondary" data-remove-order-line>Remove item</button>';
     const dish = row.querySelector("select");
     const choices = new Map(allowed);
@@ -188,7 +228,20 @@ function restaurantOrderEditor(order, path, menuItems, onSaved) {
     for (const [id, name] of choices) {
       dish.add(new Option(choiceLabel(id, name), id, false, id === item.dish_id));
     }
-    row.querySelector('[name="qty"]').value = item.quantity ?? 1;
+    const quantity = row.querySelector('[name="qty"]');
+    quantity.value = item.quantity ?? 1;
+    if (guestEditor) {
+      const less = row.querySelector('[data-step="-1"]');
+      const more = row.querySelector('[data-step="1"]');
+      const syncLimits = () => {
+        less.disabled = quantity.valueAsNumber <= 1;
+        more.disabled = quantity.valueAsNumber >= 99;
+      };
+      less.onclick = () => { quantity.stepDown(); syncLimits(); };
+      more.onclick = () => { quantity.stepUp(); syncLimits(); };
+      quantity.addEventListener("input", syncLimits);
+      syncLimits();
+    }
     row.querySelector('[name="note"]').value = item.note ?? "";
     container.append(row);
     return dish;

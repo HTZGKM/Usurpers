@@ -1,3 +1,9 @@
+{% macro action_arrow(css_class='action-arrow') -%}
+<svg class="{{ css_class }}" aria-hidden="true" focusable="false" viewBox="0 0 40 40" fill="none">
+  <path d="M12.5 27.5 27 13M14.5 13H27v12.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+{%- endmacro %}
+
 {% macro button(label, action, style='secondary') -%}
 <button type="button" class="{{ style }}" data-action="{{ action }}">{{ label }}</button>
 {%- endmacro %}
@@ -78,9 +84,7 @@
     <span class="portal-caption">
       <strong>{{ title }}</strong>
       <small>{{ copy }}</small>
-      <svg class="portal-arrow" aria-hidden="true" focusable="false" viewBox="0 0 40 40" fill="none">
-        <path d="M12.5 27.5 27 13M14.5 13H27v12.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
+      {{ action_arrow('portal-arrow') }}
     </span>
   </button>
   {% endfor %}

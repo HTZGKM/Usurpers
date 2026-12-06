@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>{{ title }} · Double Portion</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="{{ url_for('static', filename='favicon.png', v='full-mark') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/account-settings.css') }}">
+  {% if form %}{% include 'customer/_wait_assets.html' %}{% endif %}
+  {% block scripts %}{% endblock %}
+</head>
+<body class="recovery-page">
+  <main class="recovery-card">
+    <a class="auth-brand" href="{{ url_for('home') }}">Double Portion</a>
+    <h1>{{ title }}</h1>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

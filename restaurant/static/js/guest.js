@@ -657,7 +657,7 @@ function showDetail(k, lineId = null) {
   action.dataset.action = !customer ? "customer-sign-in" : "add";
   action.textContent = dish.sold
     ? "Sold out"
-    : editingLine ? "Save changes" : "Add to bag";
+    : !customer ? "Sign in to add to bag" : editingLine ? "Save changes" : "Add to bag";
   const previewPrice = dishSheet.querySelector(".dish-preview-price");
   previewPrice.hidden = Boolean(customer) || dish.sold;
   previewPrice.textContent = "¥" + dish.price;
@@ -738,7 +738,7 @@ function mealLineMarkup(line, editable = false) {
     '<b>¥' + mealTotal([line]) + '</b></div>' +
     (editable ? '<div class="order-line-actions">' +
       (unavailable ? '<span>× ' + line.quantity + '</span>' : stepper(line.id, line.quantity) + btn("Edit item", "edit-line:" + line.id, "bag-line-button")) +
-      btn("Remove", "remove-line:" + line.id, "bag-line-button") + '</div>' : '') +
+      btn("Remove", "remove-line:" + line.id, "bag-line-button order-destructive") + '</div>' : '') +
     '</article>';
 }
 const bookingLabels = { booked: "Reserved", arrived: "Checked in", cancelled: "Cancelled", no_show: "Missed reservation", transferred: "Moved to waitlist" };
@@ -990,9 +990,9 @@ function renderAccountReservation() {
       '<div class="account-visit-actions">' + action + '</div></section>' : '');
 }
 
-function historyGroup(title, records, empty) {
+function historyGroup(title, records, empty, past = false) {
   if (!records && !empty) return "";
-  return '<section class="history-group"><h3>' + title + '</h3>' +
+  return '<section class="history-group' + (past ? ' history-group--past' : '') + '"><h3>' + title + '</h3>' +
     (records || '<p class="history-empty">' + empty + '</p>') + '</section>';
 }
 
@@ -1026,19 +1026,20 @@ function renderVisitHistory() {
     const awaitingCheckIn = order.order_type === "preorder" && !order.visit_id && order.status === "active";
     const status = awaitingCheckIn ? (order.queue_id ? "Held for waitlist seating" : "Awaiting check-in") : orderLabels[order.status] ?? order.status;
     const number = (order.order_type === "preorder" ? "Preorder #" : "Order #") + order.order_id;
-    const paid = order.payment_status === "paid";
-    const payment = order.status === "cancelled" ? "" : paid ? "Paid" : restaurantCanPayOrder(order) ? "Payment due" :
-      ({ unpaid: "Pay after all dishes are served", refunded: "Refunded", partially_refunded: "Partially refunded" })[order.payment_status];
+    const paymentLabels = { paid: "Paid", refunded: "Refunded", partially_refunded: "Partially refunded" };
+    const payment = order.payment_status === "unpaid" && order.status !== "cancelled"
+      ? (restaurantCanPayOrder(order) ? "Payment due" : "Pay after all dishes are served")
+      : paymentLabels[order.payment_status];
     const amount = Number(order.total_amount);
     const table = tableLabel(order.table_id);
     return '<details class="history-record" data-order-record="' + order.order_id + '"><summary>' +
       '<span class="order-record-main"><strong>' + esc(number) + '</strong><span class="order-record-total">' +
-      (order.total_amount != null && Number.isFinite(amount) ? '¥' + amount.toFixed(2) : '—') + '</span></span>' +
+      (order.total_amount != null && Number.isFinite(amount) ? '¥' + amount : '—') + '</span></span>' +
       '<span class="order-record-meta">' + [date, time, table && "Table " + table].filter(Boolean).map(value =>
         '<span>' + esc(value) + '</span>').join("") + '</span>' +
       '<span class="order-record-footer"><span class="order-record-statuses">' +
       guestStatus(awaitingCheckIn ? "awaiting" : order.status, status) +
-      (payment ? guestStatus(paid ? "paid" : "unpaid", payment) : '') +
+      (payment ? guestStatus(order.payment_status, payment) : '') +
       '</span><span class="order-disclosure-action" aria-hidden="true"><span>View order</span><span>Hide details</span></span></span>' +
       '</summary><div data-order-lines></div></details>';
   }
@@ -1046,22 +1047,28 @@ function renderVisitHistory() {
   const pastReservations = state.bookingHistory.filter(booking => booking.id !== currentBookingId && !upcomingIds.has(booking.id))
     .reverse().map(bookingRecordMarkup);
   section.innerHTML = historyGroup("Current orders", currentOrders.join("")) +
-    historyGroup("Order history", pastOrders.join(""), "No past orders yet.") +
     historyGroup("Other upcoming reservations", otherUpcoming.join("")) +
-    historyGroup("Reservation history", pastReservations.join(""), "No past reservations yet.");
+    historyGroup("Order history", pastOrders.join(""), "No past orders yet.", true) +
+    historyGroup("Reservation history", pastReservations.join(""), "No past reservations yet.", true);
   for (const record of section.querySelectorAll("[data-order-record]")) {
-    record.addEventListener("toggle", async () => {
-      if (!record.open || record.dataset.loaded) return;
-      const body = record.querySelector("[data-order-lines]");
-      body.textContent = "Loading order…";
+    const body = record.querySelector("[data-order-lines]");
+    async function loadOrder() {
+      if (!record.open || record.dataset.loaded || body.getAttribute("aria-busy") === "true") return;
+      body.setAttribute("aria-busy", "true");
+      body.innerHTML = '<p class="order-loading" role="status">Loading order…</p>';
       try {
         const { order } = await restaurantRequest("/orders/" + record.dataset.orderRecord);
         renderSubmittedOrder(body, order);
         record.dataset.loaded = "true";
       } catch (error) {
-        body.textContent = error.message;
+        body.innerHTML = '<p class="order-load-error" role="alert">' + esc(error.message) + '</p>' +
+          '<button type="button" class="secondary">Retry loading order</button>';
+        body.querySelector("button").addEventListener("click", loadOrder);
+      } finally {
+        body.removeAttribute("aria-busy");
       }
-    });
+    }
+    record.addEventListener("toggle", loadOrder);
     if (record.dataset.orderRecord === String(resumeOrderHistory)) record.open = true;
   }
   resumeOrderHistory = null;
@@ -1073,13 +1080,13 @@ function renderSubmittedOrder(body, order) {
   body.innerHTML = orderLines({ ...order, items }).map((line, index) => {
     const item = items[index];
     return mealLineMarkup(line) + (item.status === "waiting" && order.payment_status === "unpaid"
-      ? btn("Cancel " + esc(line.name), "cancel-item:" + item.order_item_id, "bag-line-button") : "");
-  }).join("") + pair("Total", "¥" + order.total_amount) + restaurantCancelledItems(order.items) +
+      ? btn("Cancel " + esc(line.name), "cancel-item:" + item.order_item_id, "bag-line-button order-destructive") : "");
+  }).join("") + pair("Total", "¥" + Number(order.total_amount)) + restaurantCancelledItems(order.items) +
     (restaurantCanEditOrder(order)
-      ? btn("Edit order", "edit-submitted-order") + btn("Cancel order", "cancel-submitted-order") : "") +
+      ? btn("Edit order", "edit-submitted-order") + btn("Cancel order", "cancel-submitted-order", "secondary order-destructive") : "") +
     (order.payment_status === "unpaid" && order.visit_id
       ? '<p>Settle all orders together using the table bill after every item has been served or cancelled.</p>' : "");
-  body.onclick = event => {
+  body.onclick = async event => {
     const button = event.target.closest("button[data-action]");
     if (!button) return;
     const action = button.dataset.action;
@@ -1093,7 +1100,12 @@ function renderSubmittedOrder(body, order) {
       });
     }
     if (action !== "cancel-submitted-order" && !action.startsWith("cancel-item:")) return;
-    if (!window.confirm(action === "cancel-submitted-order" ? "Cancel this order?" : "Cancel this item?")) return;
+    const wholeOrder = action === "cancel-submitted-order";
+    const name = wholeOrder ? "order #" + order.order_id : items.find(item =>
+      String(item.order_item_id) === action.split(":")[1])?.dish_name || "this item";
+    if (!await confirmGuestOrder("Cancel " + name + "?",
+      wholeOrder ? "All remaining items in this order will be cancelled." : "This item will be removed from your order.",
+      wholeOrder ? "Keep order" : "Keep item", wholeOrder ? "Cancel order" : "Cancel item", true)) return;
     const suffix = action === "cancel-submitted-order" ? "/cancel" : "/items/" + action.split(":")[1] + "/cancel";
     runCustomer(button, action === "cancel-submitted-order" ? "Cancelling your order…" : "Cancelling this item…", async () => {
       await restaurantRequest(base + suffix, { expected_version: order.version });
@@ -1185,7 +1197,7 @@ function currentVisitBill(visit, orders) {
 
 function visitBillMarkup(bill) {
   if (!bill?.hasOrders) return "";
-  const amount = "¥" + (bill.totalCents / 100).toFixed(2);
+  const amount = "¥" + bill.totalCents / 100;
   const count = bill.orderIds.length;
   return '<section class="visit-access visit-summary visit-bill" aria-labelledby="visit-bill-title">' +
     '<div class="visit-summary-heading"><h3 id="visit-bill-title">Table bill</h3><strong>' + amount + '</strong></div>' +
@@ -1227,7 +1239,7 @@ function visitView() {
   }
   body += '<p class="statusline" data-visit-sync role="status">' + esc(customerFeedback || customerSyncError) + '</p>';
   mount("table");
-  app.querySelector(".panel h2").textContent = lines.length ? "Your bag" : "Your visit";
+  app.querySelector(".panel h2").textContent = lines.length ? "Your bag" : customerVisit ? "At your table" : "Visit overview";
   app.querySelector("[data-details]").innerHTML = body;
   const total = app.querySelector("[data-bag-total]");
   if (total) {
@@ -1397,6 +1409,11 @@ function showAccountFeedback(form, errors = {}, message = "") {
 }
 
 async function showAuthResponseError(form, response) {
+  if (form.dataset.accountForm === "login" && response.status === 422) {
+    const { errors } = await response.json();
+    if (form.isConnected) showAccountFeedback(form, errors, errors.csrf_token ? "Your form has expired. Refresh the page and try again." : "");
+    return;
+  }
   const document = new DOMParser().parseFromString(await response.text(), "text/html");
   if (!form.isConnected) return;
   const errors = {};
@@ -1433,6 +1450,7 @@ async function submitAccountForm(form) {
     const response = await fetch(form.action, {
       method: "POST",
       body: fields,
+      headers: { "X-Requested-With": "XMLHttpRequest" },
       mode: "same-origin",
       credentials: "same-origin",
       cache: "no-store",
