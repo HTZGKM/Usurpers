@@ -64,15 +64,42 @@
   padding: 6px 0 6px 14px;
   border-inline-start: 2px solid var(--ember-rule);
 }
-.guest-public .visit .history-record > summary .order-disclosure-action {
-  border: 0;
-  padding-inline: 0;
-  background: transparent;
-  color: var(--ember-gold);
+.guest-public .visit .history-record > summary { cursor: pointer; }
+.guest-public .visit .order-record-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
 }
-.guest-public .visit .history-record > summary:hover .order-disclosure-action {
-  text-decoration: underline;
-  text-underline-offset: .22em;
+.guest-public .visit .order-record-statuses .guest-status {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-weight: 400;
+}
+.order-record-statuses .guest-status::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.guest-public .visit .history-record .order-disclosure-action {
+  justify-content: center;
+  min-width: 7.2rem;
+  border-radius: 6px;
+  background: var(--ember-gold);
+  color: var(--ember-base);
+}
+.guest-public .visit .history-record > summary:is(:hover, :focus-visible, :active) .order-disclosure-action {
+  background: var(--ember-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .order-disclosure-action::after { transition: transform 180ms ease-out; }
 }
 .guest-public .visit .restaurant-cancelled-items > summary {
   cursor: pointer;

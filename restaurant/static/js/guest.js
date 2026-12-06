@@ -996,7 +996,7 @@ function historyGroup(title, records, empty, past = false) {
     (records || '<p class="history-empty">' + empty + '</p>') + '</section>';
 }
 
-function renderVisitHistory() {
+function renderVisitHistory(openOrders, focusedOrder) {
   const section = app.querySelector("[data-visit-history]");
   if (!section || !customerLoaded) return;
   const currentBookingId = state.booking?.id;
@@ -1040,7 +1040,7 @@ function renderVisitHistory() {
       '<span class="order-record-footer"><span class="order-record-statuses">' +
       guestStatus(awaitingCheckIn ? "awaiting" : order.status, status) +
       (payment ? guestStatus(order.payment_status, payment) : '') +
-      '</span><span class="order-disclosure-action" aria-hidden="true"><span>View order</span><span>Hide details</span></span></span>' +
+      '</span><span class="order-disclosure-action"><span>View order</span><span>Hide details</span></span></span>' +
       '</summary><div data-order-lines></div></details>';
   }
   const otherUpcoming = upcoming.filter(booking => booking.id !== currentBookingId).map(bookingRecordMarkup);
@@ -1069,7 +1069,9 @@ function renderVisitHistory() {
       }
     }
     record.addEventListener("toggle", loadOrder);
-    if (record.dataset.orderRecord === String(resumeOrderHistory)) record.open = true;
+    const orderId = record.dataset.orderRecord;
+    if (openOrders.has(orderId) || orderId === String(resumeOrderHistory)) record.open = true;
+    if (orderId === focusedOrder) record.querySelector("summary").focus({ preventScroll: true });
   }
   resumeOrderHistory = null;
 }
@@ -1238,6 +1240,8 @@ function visitView() {
     body += '<div class="visit-shortcuts">' + btn("Check for updates", "refresh-visit") + '</div>';
   }
   body += '<p class="statusline" data-visit-sync role="status">' + esc(customerFeedback || customerSyncError) + '</p>';
+  const openOrders = new Set([...app.querySelectorAll("[data-order-record][open]")].map(record => record.dataset.orderRecord));
+  const focusedOrder = document.activeElement?.closest("[data-order-record] > summary")?.parentElement.dataset.orderRecord;
   mount("table");
   app.querySelector(".panel h2").textContent = lines.length ? "Your bag" : customerVisit ? "At your table" : "Visit overview";
   app.querySelector("[data-details]").innerHTML = body;
@@ -1246,7 +1250,7 @@ function visitView() {
     if (previousTotal) total.replaceWith(previousTotal);
     updateRollingPrice(previousTotal ?? total, value);
   }
-  renderVisitHistory();
+  renderVisitHistory(openOrders, focusedOrder);
 }
 
 let previousPage = "",

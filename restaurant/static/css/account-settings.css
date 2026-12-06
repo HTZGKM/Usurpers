@@ -26,6 +26,22 @@
 .auth-description, .auth-return, .settings-security > p, .settings-security details > p { color: #bdb9ae; }
 .auth-links, .recovery-card form { display: grid; gap: 1rem; }
 .auth-return { display: inline-block; margin-top: 1rem; }
+.recovery-page .auth-result-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .7rem;
+  min-height: 46px;
+  margin-top: .5rem;
+  padding: 0 1rem;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  background: #e1cba1;
+  color: #171511;
+  font-weight: 650;
+  text-decoration: none;
+}
+.recovery-page .auth-result-action:is(:hover, :focus-visible, :active) { background: #efe1c5; }
 .recovery-card .field { display: grid; gap: .35rem; }
 .recovery-card input:not([type=hidden]) {
   box-sizing: border-box;
@@ -82,11 +98,25 @@
 .settings-security > p[data-verified=true] { color: var(--ember-gold); }
 .settings-security summary {
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-  min-height: 44px; list-style: none; color: var(--ember-ink); cursor: pointer;
+  min-height: 48px;
+  margin-top: .65rem;
+  padding: .55rem .9rem;
+  border: 1px solid var(--ember-control-rule);
+  border-radius: 5px;
+  background: var(--ember-control-surface);
+  color: var(--ember-gold);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
 }
+.settings-security summary:is(:hover, :focus-visible) { border-color: var(--ember-gold); }
+.settings-security details[open] > summary { margin-bottom: .75rem; }
 .settings-security summary::-webkit-details-marker { display: none; }
-.settings-security summary::after { content: ''; width: .45rem; height: .45rem; margin-inline-end: .25rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.settings-security summary::after { content: ''; flex: none; width: .5rem; height: .5rem; margin-inline-end: .25rem; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .settings-security details[open] > summary::after { transform: rotate(225deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .settings-security summary::after { transition: transform 180ms ease-out; }
+}
 .settings-security .account-form { display: grid; gap: .8rem; }
 .settings-security .account-form button { justify-self: start; }
 .account-settings [data-account-link-requests] article { padding: 1rem 0; border-top: 1px solid var(--ember-rule); }

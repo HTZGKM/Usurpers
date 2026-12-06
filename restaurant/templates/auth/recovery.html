@@ -25,7 +25,11 @@
     </form>
   {% endif %}
   <nav class="auth-links" aria-label="Account">
-    <a class="auth-return" href="{{ url_for('home', _anchor='account') }}">{{ 'Return to my account' if request.endpoint == 'auth.verify_recovery_email' else 'Return to sign in' }}</a>
+    {% set completed = message and not failed and not form %}
+    <a class="{{ 'auth-result-action' if completed else 'auth-return' }}" href="{{ url_for('home', _anchor='account') }}">
+      {{ 'Return to my account' if request.endpoint == 'auth.verify_recovery_email' else 'Return to sign in' }}
+      {% if completed %}<span class="forward-arrow" aria-hidden="true"></span>{% endif %}
+    </a>
     {% if request.endpoint == 'auth.reset_customer_password' and (failed or (form and form.token.errors)) %}
       <a class="auth-return" href="{{ url_for('auth.forgot_password') }}">Request a new reset link</a>
     {% endif %}

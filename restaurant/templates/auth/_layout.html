@@ -7,6 +7,7 @@
   <title>{{ title }} · Double Portion</title>
   <link rel="icon" type="image/png" sizes="64x64" href="{{ url_for('static', filename='favicon.png', v='full-mark') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/account-settings.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/forward-arrow.css') }}">
   {% if form %}{% include 'customer/_wait_assets.html' %}{% endif %}
   {% block scripts %}{% endblock %}
 </head>
