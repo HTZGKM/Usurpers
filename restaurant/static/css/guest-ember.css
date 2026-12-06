@@ -172,7 +172,14 @@
 .guest-public .menu-list .menu-section { padding-top: 0; margin-top: 48px; scroll-margin-top: 88px; }
 .guest-public .menu-list h2 { display: flex; align-items: center; gap: 20px; font: 400 32px/1.2 var(--menu-display); letter-spacing: .03em; margin-bottom: 36px; }
 .guest-public .menu-list h2::before, .guest-public .menu-list h2::after { content: ''; flex: 0 1 36px; height: 1px; background: var(--ember-rule); transform: none; } /* taste-skill-ignore: restrained rules match the requested Qitchen reference. */
-.guest-public .menu-list .row { gap: 22px; padding: 8px 0; border-radius: 4px; }
+.guest-public .menu-list .row {
+  gap: 22px;
+  padding: 12px;
+  border: 1px solid var(--ember-rule);
+  border-radius: 7px;
+  background: var(--ember-base);
+  cursor: pointer;
+}
 .guest-public .menu-list .row + .row { margin-top: 18px; }
 .guest-public .menu-list .row > img {
   border-radius: 0; width: 132px; height: 96px; object-fit: contain;
@@ -184,9 +191,23 @@
   letter-spacing: .05em; text-transform: uppercase;
 }
 .guest-public .menu-list .row .desc { font: 300 14px/1.6 var(--menu-reading); color: var(--ember-muted); margin-top: 8px; }
+.guest-public .menu-list .dish-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  margin: 10px 0 0 auto;
+  padding: 5px 11px;
+  border: 1px solid var(--ember-control-rule);
+  border-radius: 999px;
+  background: var(--ember-control-surface);
+  color: var(--ember-gold);
+  font: 600 13px/1.25 var(--ember-reading);
+}
 .guest-public .menu-list .cost { flex: none; color: var(--ember-ink); }
 .guest-public .menu-list .cost.sold-out { font: 400 11px/1.4 var(--ember-reading); letter-spacing: .02em; }
-.guest-public .menu-list .row:is(:hover, :focus-visible) { background: var(--ember-surface); }
+.guest-public .menu-list .row:is(:hover, :focus-visible) { background: var(--ember-surface); border-color: var(--ember-gold); }
+.guest-public .menu-list .row:is(:hover, :focus-visible, :active) .dish-action { background: var(--ember-gold); color: var(--ember-base); }
 .guest-public .menu-list .row:hover .dish-title { color: var(--ember-gold); }
 .guest-public .bag-receipt {
   position: fixed; z-index: 3; right: var(--ember-edge); bottom: max(var(--ember-edge), env(safe-area-inset-bottom));

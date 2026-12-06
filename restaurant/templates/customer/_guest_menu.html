@@ -13,7 +13,7 @@
   <section class="menu-section" id="section-{{ key }}">
     <h2>{{ label }}</h2>
     {% for dish in catalog if dish.category == key %}
-    <button type="button" class="row" data-action="dish:{{ dish.key }}">
+    <button type="button" class="row" data-action="dish:{{ dish.key }}" aria-haspopup="dialog">
       <img src="{{ url_for('static', filename=('images/atelier/catalog/' ~ dish.photo ~ '.webp') if dish.photo else 'images/atelier/editorial/place-setting.webp') }}" alt="">
       <span class="dish-copy">
         <span class="dish-line">
@@ -22,6 +22,7 @@
           <span class="cost{{ ' sold-out' if dish.sold }}" data-menu-price="{{ dish.key }}">{{ 'Sold out' if dish.sold else ('¥%.2f'|format(dish.price)).rstrip('0').rstrip('.') }}</span>
         </span>
         <small class="desc">{{ dish.description }}</small>
+        <span class="dish-action">View dish <span class="forward-arrow" aria-hidden="true"></span></span>
       </span>
     </button>
     {% endfor %}

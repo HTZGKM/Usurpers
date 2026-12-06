@@ -468,11 +468,22 @@ function bagButton() {
 }
 let menuEndCategory = "";
 let lastMenuScroll = 0;
+const dishHintObserver = typeof IntersectionObserver === "function"
+  ? new IntersectionObserver(([entry], observer) => {
+      if (entry.isIntersecting && entry.intersectionRatio >= 0.9) {
+        entry.target.classList.add("dish-action-visible");
+        observer.disconnect();
+      }
+    }, { threshold: 0.9 })
+  : null;
+
 function menuView() {
   mount("menu");
   menuEndCategory = "";
   lastMenuScroll = scrollY;
   app.querySelector("#bag-entry").innerHTML = bagButton();
+  const firstAction = app.querySelector(".dish-action");
+  if (firstAction) dishHintObserver?.observe(firstAction);
 }
 function syncMenuPrices(root) {
   for (const label of root.querySelectorAll("[data-menu-price]")) {
@@ -1040,7 +1051,7 @@ function renderVisitHistory() {
       '<span class="order-record-footer"><span class="order-record-statuses">' +
       guestStatus(awaitingCheckIn ? "awaiting" : order.status, status) +
       (payment ? guestStatus(order.payment_status, payment) : '') +
-      '</span><span class="order-disclosure-action" aria-hidden="true"><span>View order</span><span>Hide details</span></span></span>' +
+      '</span><span class="order-disclosure-action"><span>View order</span><span>Hide details</span></span></span>' +
       '</summary><div data-order-lines></div></details>';
   }
   const otherUpcoming = upcoming.filter(booking => booking.id !== currentBookingId).map(bookingRecordMarkup);
@@ -1321,7 +1332,10 @@ function renderGuestPage(transition = true) {
     }
     return;
   }
-  if (previousPage === "Menu") menuScroll = scrollY;
+  if (previousPage === "Menu") {
+    menuScroll = scrollY;
+    dishHintObserver?.disconnect();
+  }
   const changed = previousPage !== page,
     focusAction = document.activeElement?.dataset.action;
   previousPage = page;
