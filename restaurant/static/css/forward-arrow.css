@@ -36,20 +36,13 @@
   border-width: 0 2px 2px 0;
   transform: rotate(-45deg);
 }
-:is(.menu-section .row, .auth-result-action):is(:hover, :focus-visible, :active) .forward-arrow {
+.auth-result-action:is(:hover, :focus-visible, :active) .forward-arrow {
   background: currentColor;
 }
-:is(.menu-section .row, .auth-result-action):is(:hover, :focus-visible, :active) .forward-arrow::before {
+.auth-result-action:is(:hover, :focus-visible, :active) .forward-arrow::before {
   right: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
   .forward-arrow { transition: background-color 180ms ease-out; }
   .forward-arrow::before { transition: right 180ms ease-out; }
-  .dish-action-visible .forward-arrow {
-    animation: dish-arrow-hint 720ms ease-in-out 450ms 2;
-  }
-  @keyframes dish-arrow-hint {
-    0%, 100% { transform: translateX(0); }
-    50% { transform: translateX(3px); }
-  }
 }

@@ -468,22 +468,11 @@ function bagButton() {
 }
 let menuEndCategory = "";
 let lastMenuScroll = 0;
-const dishHintObserver = typeof IntersectionObserver === "function"
-  ? new IntersectionObserver(([entry], observer) => {
-      if (entry.isIntersecting && entry.intersectionRatio >= 0.9) {
-        entry.target.classList.add("dish-action-visible");
-        observer.disconnect();
-      }
-    }, { threshold: 0.9 })
-  : null;
-
 function menuView() {
   mount("menu");
   menuEndCategory = "";
   lastMenuScroll = scrollY;
   app.querySelector("#bag-entry").innerHTML = bagButton();
-  const firstAction = app.querySelector(".dish-action");
-  if (firstAction) dishHintObserver?.observe(firstAction);
 }
 function syncMenuPrices(root) {
   for (const label of root.querySelectorAll("[data-menu-price]")) {
@@ -1007,7 +996,7 @@ function historyGroup(title, records, empty, past = false) {
     (records || '<p class="history-empty">' + empty + '</p>') + '</section>';
 }
 
-function renderVisitHistory() {
+function renderVisitHistory(openOrders, focusedOrder) {
   const section = app.querySelector("[data-visit-history]");
   if (!section || !customerLoaded) return;
   const currentBookingId = state.booking?.id;
@@ -1080,7 +1069,9 @@ function renderVisitHistory() {
       }
     }
     record.addEventListener("toggle", loadOrder);
-    if (record.dataset.orderRecord === String(resumeOrderHistory)) record.open = true;
+    const orderId = record.dataset.orderRecord;
+    if (openOrders.has(orderId) || orderId === String(resumeOrderHistory)) record.open = true;
+    if (orderId === focusedOrder) record.querySelector("summary").focus({ preventScroll: true });
   }
   resumeOrderHistory = null;
 }
@@ -1249,6 +1240,8 @@ function visitView() {
     body += '<div class="visit-shortcuts">' + btn("Check for updates", "refresh-visit") + '</div>';
   }
   body += '<p class="statusline" data-visit-sync role="status">' + esc(customerFeedback || customerSyncError) + '</p>';
+  const openOrders = new Set([...app.querySelectorAll("[data-order-record][open]")].map(record => record.dataset.orderRecord));
+  const focusedOrder = document.activeElement?.closest("[data-order-record] > summary")?.parentElement.dataset.orderRecord;
   mount("table");
   app.querySelector(".panel h2").textContent = lines.length ? "Your bag" : customerVisit ? "At your table" : "Visit overview";
   app.querySelector("[data-details]").innerHTML = body;
@@ -1257,7 +1250,7 @@ function visitView() {
     if (previousTotal) total.replaceWith(previousTotal);
     updateRollingPrice(previousTotal ?? total, value);
   }
-  renderVisitHistory();
+  renderVisitHistory(openOrders, focusedOrder);
 }
 
 let previousPage = "",
@@ -1332,10 +1325,7 @@ function renderGuestPage(transition = true) {
     }
     return;
   }
-  if (previousPage === "Menu") {
-    menuScroll = scrollY;
-    dishHintObserver?.disconnect();
-  }
+  if (previousPage === "Menu") menuScroll = scrollY;
   const changed = previousPage !== page,
     focusAction = document.activeElement?.dataset.action;
   previousPage = page;
