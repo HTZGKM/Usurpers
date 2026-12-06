@@ -29,6 +29,22 @@
 .guest-public .booking :is([data-booking-conflict], [data-booking-recovery]) {
   border-inline-start: 3px solid #c59a66;
 }
+.guest-public .booking :is([data-table-availability][data-load-error], [data-booking-conflict]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: .65rem;
+  background: #201b14;
+  border: 1px solid #66563d;
+  border-inline-start: 3px solid var(--ember-gold);
+}
+.guest-public .booking [data-load-error] .booking-table-actions { justify-content: start; }
+.guest-public .booking [data-load-error] .summary { min-block-size: auto; }
+.guest-public .booking [data-booking-conflict] :is(h3,p) { margin: 0; }
+.guest-public .booking :is([data-action="retry-availability"], [data-action="review-booking-conflict"]) {
+  background: var(--ember-gold);
+  color: var(--ember-base);
+}
 .guest-public .booking .statusline:empty,
 .guest-public .visit .statusline:empty,
 .guest-public .visit .guest-history:empty { display: none; }

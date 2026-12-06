@@ -145,6 +145,45 @@
   border: 1px solid #8c6058;
 }
 .guest-public .order-loading { color: var(--ember-muted); }
+.guest-public .dish-progress {
+  display: flex;
+  align-items: baseline;
+  width: fit-content;
+  max-width: 100%;
+  gap: .45rem;
+  margin: .4rem 0;
+  padding: .2rem .55rem;
+  border: 1px solid #62543c;
+  border-radius: 4px;
+  background: #221e16;
+  color: #e4cea2;
+  font: 600 .88rem/1.4 var(--ember-reading);
+}
+.dish-progress::before { content: ""; flex: none; width: .45rem; height: .45rem; border-radius: 50%; background: currentColor; }
+.guest-public .dish-progress[data-stage="cooking"] { color: #ffd795; background: #352717; }
+.guest-public .dish-progress:is([data-stage="ready"],[data-stage="served"]) { color: #d3e8c7; background: #1c2b20; border-color: #556d53; }
+.guest-public .dish-progress[data-stage="issue"] { color: #f2bcb2; border-color: #886056; }
+.guest-public .visit .cancel-line-link {
+  justify-self: start;
+  min-height: 44px;
+  padding: .3rem .1rem;
+  border: 0;
+  background: transparent;
+  color: #c9b6af;
+  font: 500 .85rem/1.4 var(--ember-reading);
+  text-decoration: underline;
+  text-underline-offset: .22em;
+  cursor: pointer;
+}
+.guest-public .visit .cancel-line-link:is(:hover, :focus-visible) { color: #f2bcb2; }
+.guest-public .sold-out-actions {
+  justify-content: space-between;
+  gap: .35rem .75rem;
+  padding: .45rem .65rem;
+  border-inline-start: 2px solid #be9281;
+  background: #211916;
+}
+.guest-public .sold-out-actions .order-unavailable { font: 600 .875rem/1.4 var(--ember-reading); }
 .guest-public .guest-status:is([data-status="refunded"], [data-status="partially_refunded"]) {
   --status-background: #202c31;
   --status-border: #71959f;

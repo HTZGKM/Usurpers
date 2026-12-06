@@ -275,13 +275,15 @@ function syncAvailability(force = false) {
   }) : restaurantQuery("/tables/available", { date: d.date, time_slot_id: d.time, party_size: d.guests });
   if (query === availabilityKey && !force) return;
   const version = ++availabilityVersion;
+  const retrying = force && query === availabilityKey && availabilityError;
   availabilityKey = query;
   availabilityLoading = true;
-  availabilityError = false;
+  availabilityError = retrying;
   restaurantRequest(query).then(({ tables: rows, times }) => {
     if (version !== availabilityVersion) return;
     lastAvailability = { tables: new Set(rows.map(table => table.table_id)), draft: d, times };
     availabilityLoading = false;
+    availabilityError = false;
     if (app.querySelector("#reservation")) syncDraft();
   }).catch(() => {
     if (version !== availabilityVersion) return;
@@ -361,7 +363,7 @@ function bookingView() {
   installBookingCalendar(form, app.querySelector("#booking-calendar"));
   if (editingBooking) {
     heading.textContent = "Edit reservation";
-    form.insertAdjacentHTML(
+    if (!editConflict) form.insertAdjacentHTML(
       "afterend",
       '<div class="booking-actions">' + btn("Keep original reservation", "discard") + '</div>',
     );
@@ -421,7 +423,7 @@ function syncDraft() {
   const selected = Boolean(tableAvailable);
   const summary = app.querySelector("#summary");
   const noTimes = reservationFlow && ready && !times.length;
-  const hint = availabilityLoading ? "Checking table availability…" : availabilityError ? "Could not check availability." :
+  const hint = availabilityLoading ? "Checking table availability…" : availabilityError ? "We couldn’t load available tables. Your date and party size are saved here." :
     noTimes ? "No arrival times fit this date and party size." :
     reservationFlow && !times.includes(d.time) ? "Choose an arrival time first." :
     selected ? "Table " + d.table + " selected." : !availableCount ? "No tables available. Try another dining time or date." :
@@ -432,7 +434,12 @@ function syncDraft() {
   floorLink.hidden = availabilityError;
   floorLink.disabled = !ready || !availableCount;
   floorLink.textContent = d.table ? "Change table" : "Choose a table";
-  app.querySelector('[data-action="retry-availability"]').hidden = !availabilityError;
+  const retry = app.querySelector('[data-action="retry-availability"]');
+  const restoreAvailabilityFocus = document.activeElement === retry && !availabilityError;
+  retry.hidden = !availabilityError;
+  retry.setAttribute("aria-disabled", String(availabilityLoading));
+  app.querySelector("[data-table-availability]").toggleAttribute("data-load-error", availabilityError);
+  if (restoreAvailabilityFocus) (floorLink.disabled ? summary : floorLink).focus();
   const review = app.querySelector("[data-booking-review]");
   if (d.table) review.hidden = false;
   const continueButton = app.querySelector(".booking-continue");
@@ -451,10 +458,13 @@ function syncDraft() {
   conflict.hidden = !editConflict;
   if (editConflict) {
     conflict.querySelector("[data-booking-conflict-copy]").textContent = editConflict.message;
-    const reviewConflict = conflict.querySelector("button");
+    const reviewConflict = conflict.querySelector('[data-action="review-booking-conflict"]');
     reviewConflict.hidden = Boolean(editConflict.latest && (editConflict.latest.status !== "booked" ||
       (reservationFlow && !editConflict.latest.canEdit)));
     reviewConflict.textContent = editConflict.latest ? "Keep my entries and review" : "Fetch latest reservation";
+    const discard = conflict.querySelector('[data-action="discard"]');
+    discard.hidden = false;
+    discard.textContent = reviewConflict.hidden ? "View current reservation status" : "Discard my changes";
   }
   app.querySelector("[data-booking-feedback]").textContent = customerFeedback;
   persist();
@@ -726,19 +736,22 @@ function saveDetailToBag() {
   if (editing) show(false);
 }
 
-function mealLineMarkup(line, editable = false) {
+function mealLineMarkup(line, editable = false, cancelItemId = null) {
   const unavailable = editable && menu.get(line.key)?.sold;
   return '<article class="order-line" aria-label="' + esc(line.name) + '">' +
-    '<div class="order-line-copy"><strong>' + esc(line.name) + '</strong><small>¥' + line.unitPrice + ' each</small>' +
+    '<div class="order-line-copy"><strong>' + esc(line.name) + '</strong>' +
+    (line.progress ? '<span class="dish-progress" data-stage="' + esc(line.stage) + '">' + esc(line.progress) + '</span>' : '') +
+    '<small>¥' + line.unitPrice + ' each</small>' +
     (line.labels.length ? '<small>' + esc(line.labels.join(" · ")) + '</small>' : '') +
     (line.note ? '<small>Kitchen note: ' + esc(line.note) + '</small>' : '') +
-    (unavailable ? '<small class="order-unavailable">Sold out</small>' : '') +
     '</div><div class="order-line-amount">' +
-    (editable ? '' : '<small>× ' + line.quantity + '</small>') +
+    (editable && !unavailable ? '' : '<small>× ' + line.quantity + '</small>') +
     '<b>¥' + mealTotal([line]) + '</b></div>' +
-    (editable ? '<div class="order-line-actions">' +
-      (unavailable ? '<span>× ' + line.quantity + '</span>' : stepper(line.id, line.quantity) + btn("Edit item", "edit-line:" + line.id, "bag-line-button")) +
-      btn("Remove", "remove-line:" + line.id, "bag-line-button order-destructive") + '</div>' : '') +
+    (editable ? '<div class="order-line-actions' + (unavailable ? ' sold-out-actions' : '') + '">' +
+      (unavailable ? '<span class="order-unavailable">Sold out · Remove to continue</span>' : stepper(line.id, line.quantity) + btn("Edit item", "edit-line:" + line.id, "bag-line-button")) +
+      btn("Remove", "remove-line:" + line.id, "bag-line-button order-destructive", 'aria-label="Remove ' + esc(line.name) + '"') + '</div>' : '') +
+    (cancelItemId == null ? '' : '<div class="order-line-actions">' +
+      btn("Cancel item", "cancel-item:" + cancelItemId, "cancel-line-link", 'aria-label="Cancel ' + esc(line.name) + '"') + '</div>') +
     '</article>';
 }
 const bookingLabels = { booked: "Reserved", arrived: "Checked in", cancelled: "Cancelled", no_show: "Missed reservation", transferred: "Moved to waitlist" };
@@ -766,9 +779,10 @@ function orderLines(row) {
   };
   return row.items.map(item => ({
     name: item.dish_name, quantity: item.quantity, unitPrice: Number(item.unit_price), note: item.note,
-    labels: [item.supply_issue ? "Front desk is arranging a cancellation or replacement" :
+    labels: [], stage: item.supply_issue ? "issue" : item.status,
+    progress: item.supply_issue ? "Front desk is arranging a cancellation or replacement" :
       row.queue_id && !row.visit_id ? "Held until you are seated from the waitlist" :
-        restaurantPreorderWaiting(row, item) || dishStatuses[item.status]].filter(Boolean),
+        restaurantPreorderWaiting(row, item) || dishStatuses[item.status] || item.status,
   }));
 }
 
@@ -782,7 +796,7 @@ let customerSyncError = "";
 let resumeOrderHistory = null;
 let checkingVisit = false;
 const visitUpdatesAllowed = () => route() === "Your table" && !document.hidden && !customerPending &&
-  !document.querySelector("dialog[open], #app [data-order-record][open]");
+  !document.querySelector("dialog[open]");
 
 async function refreshCustomer({ background = false } = {}) {
   const version = ++customerRefreshVersion;
@@ -796,23 +810,44 @@ async function refreshCustomer({ background = false } = {}) {
     const billData = visit ? await restaurantRequest("/visits/" + visit.visit_id + "/bill") : null;
     const orders = orderData.orders;
     if (version !== customerRefreshVersion || (background && !visitUpdatesAllowed())) return;
-    const snapshot = background && JSON.stringify([customerVisit, customerQueue, state.bookingHistory, state.orderHistory]);
-    customerVisit = visit;
-    customerQueue = reservationFlow ? reservationData.queue : waitlist.queue;
-    customerBill = billData ? { hasOrders: orders.some(row => row.visit_id === visit.visit_id && row.status !== "cancelled"),
+    const queue = reservationFlow ? reservationData.queue : waitlist.queue;
+    const bill = billData ? { hasOrders: orders.some(row => row.visit_id === visit.visit_id && row.status !== "cancelled"),
       orderIds: billData.bill.order_ids, totalCents: billData.bill.total_cents,
       canPay: billData.bill.can_pay, blockedReason: billData.bill.blocked_reason } : null;
-    customerSyncError = "";
     const reservations = reservationData.bookings.map(bookingRecord);
+    const openDetails = new Map();
+    if (background) {
+      if (!customerSyncError && JSON.stringify([visit, queue, bill, reservations, orders]) ===
+          JSON.stringify([customerVisit, customerQueue, customerBill, state.bookingHistory, state.orderHistory])) return;
+      await Promise.all([...app.querySelectorAll("[data-order-record][open]")].map(async record => {
+        const id = record.dataset.orderRecord;
+        const last = record.querySelector("[data-order-lines]").renderedOrder;
+        const current = orders.find(order => String(order.order_id) === id);
+        if (!last || !current) return;
+        // Scheduled items can enter the kitchen without changing the order version.
+        const previous = state.orderHistory.find(order => order.order_id === current.order_id);
+        const unchanged = last.version === current.version && previous?.queued_item_count === current.queued_item_count;
+        openDetails.set(id, unchanged ? last : (await restaurantRequest("/orders/" + id)).order);
+      }));
+      if (version !== customerRefreshVersion || !visitUpdatesAllowed()) return;
+    }
+    customerVisit = visit;
+    customerQueue = queue;
+    customerBill = bill;
+    customerSyncError = "";
     state.booking = reservations.find(row => row.id === visit?.booking_id) ??
       reservations.find(row => row.id === focusedBookingId && activeReservation(row)) ??
       reservations.find(row => row.phase === "waiting_to_seat") ?? reservations.find(activeReservation) ?? null;
     state.bookingHistory = reservations;
     state.orderHistory = orders;
     customerLoaded = true;
-    if (background && snapshot === JSON.stringify([customerVisit, customerQueue, reservations, orders])) return;
+    if (background) {
+      visitView(openDetails);
+      return;
+    }
   } catch (error) {
     if (background) {
+      if (version !== customerRefreshVersion || !visitUpdatesAllowed()) return;
       customerSyncError = "Updates are delayed. " + error.message;
       const status = app.querySelector("[data-visit-sync]");
       if (status) status.textContent = customerSyncError;
@@ -996,7 +1031,7 @@ function historyGroup(title, records, empty, past = false) {
     (records || '<p class="history-empty">' + empty + '</p>') + '</section>';
 }
 
-function renderVisitHistory(openOrders, focusedOrder) {
+function renderVisitHistory(openOrders, openDetails) {
   const section = app.querySelector("[data-visit-history]");
   if (!section || !customerLoaded) return;
   const currentBookingId = state.booking?.id;
@@ -1028,7 +1063,7 @@ function renderVisitHistory(openOrders, focusedOrder) {
     const number = (order.order_type === "preorder" ? "Preorder #" : "Order #") + order.order_id;
     const paymentLabels = { paid: "Paid", refunded: "Refunded", partially_refunded: "Partially refunded" };
     const payment = order.payment_status === "unpaid" && order.status !== "cancelled"
-      ? (restaurantCanPayOrder(order) ? "Payment due" : "Pay after all dishes are served")
+      ? (order.visit_id && order.unfinished_item_count === 0 ? "Payment due" : "Pay after all dishes are served")
       : paymentLabels[order.payment_status];
     const amount = Number(order.total_amount);
     const table = tableLabel(order.table_id);
@@ -1071,18 +1106,22 @@ function renderVisitHistory(openOrders, focusedOrder) {
     record.addEventListener("toggle", loadOrder);
     const orderId = record.dataset.orderRecord;
     if (openOrders.has(orderId) || orderId === String(resumeOrderHistory)) record.open = true;
-    if (orderId === focusedOrder) record.querySelector("summary").focus({ preventScroll: true });
+    if (record.open && openDetails.has(orderId)) {
+      renderSubmittedOrder(body, openDetails.get(orderId));
+      record.dataset.loaded = "true";
+    }
   }
   resumeOrderHistory = null;
 }
 
 function renderSubmittedOrder(body, order) {
+  body.renderedOrder = order;
   const base = "/orders/" + order.order_id;
   const items = order.items.filter(item => item.status !== "cancelled");
   body.innerHTML = orderLines({ ...order, items }).map((line, index) => {
     const item = items[index];
-    return mealLineMarkup(line) + (item.status === "waiting" && order.payment_status === "unpaid"
-      ? btn("Cancel " + esc(line.name), "cancel-item:" + item.order_item_id, "bag-line-button order-destructive") : "");
+    const cancelItemId = item.status === "waiting" && order.payment_status === "unpaid" ? item.order_item_id : null;
+    return mealLineMarkup(line, false, cancelItemId);
   }).join("") + pair("Total", "¥" + Number(order.total_amount)) + restaurantCancelledItems(order.items) +
     (restaurantCanEditOrder(order)
       ? btn("Edit order", "edit-submitted-order") + btn("Cancel order", "cancel-submitted-order", "secondary order-destructive") : "") +
@@ -1207,7 +1246,7 @@ function visitBillMarkup(bill) {
       (bill.canPay ? btn("Record " + amount + " payment", "pay-visit", "primary") : '<p>' + esc(bill.blockedReason || "Waiting for all dishes to be served or cancelled.") + '</p>') : '<p>No balance due for this visit.</p>') + '</section>';
 }
 
-function visitView() {
+function visitView(openDetails = new Map()) {
   if (!customer) {
     mount("table");
     return;
@@ -1241,7 +1280,10 @@ function visitView() {
   }
   body += '<p class="statusline" data-visit-sync role="status">' + esc(customerFeedback || customerSyncError) + '</p>';
   const openOrders = new Set([...app.querySelectorAll("[data-order-record][open]")].map(record => record.dataset.orderRecord));
-  const focusedOrder = document.activeElement?.closest("[data-order-record] > summary")?.parentElement.dataset.orderRecord;
+  const focused = document.activeElement;
+  const focusedOrder = focused?.closest("[data-order-record]")?.dataset.orderRecord;
+  const focusedAction = app.contains(focused) ? focused.dataset.action : null;
+  const cancelledLists = [...app.querySelectorAll(".restaurant-cancelled-items[open]")].map(list => list.closest("[data-order-record]").dataset.orderRecord);
   mount("table");
   app.querySelector(".panel h2").textContent = lines.length ? "Your bag" : customerVisit ? "At your table" : "Visit overview";
   app.querySelector("[data-details]").innerHTML = body;
@@ -1250,7 +1292,14 @@ function visitView() {
     if (previousTotal) total.replaceWith(previousTotal);
     updateRollingPrice(previousTotal ?? total, value);
   }
-  renderVisitHistory(openOrders, focusedOrder);
+  renderVisitHistory(openOrders, openDetails);
+  for (const id of cancelledLists) {
+    const list = app.querySelector('[data-order-record="' + id + '"] .restaurant-cancelled-items');
+    if (list) list.open = true;
+  }
+  const focusRoot = focusedOrder ? app.querySelector('[data-order-record="' + focusedOrder + '"]') : app;
+  const nextFocus = focusedAction ? focusRoot?.querySelector('[data-action="' + CSS.escape(focusedAction) + '"]') : null;
+  (nextFocus ?? (focusedOrder && focusRoot ? focusRoot.querySelector("summary") : null))?.focus({ preventScroll: true });
 }
 
 let previousPage = "",
@@ -1595,6 +1644,7 @@ document.addEventListener("submit", (e) => {
     await refreshCustomer();
   }).then(() => {
     if (saved && route() === "Book a table") app.querySelector(".panel h2")?.focus();
+    if (editConflict && route() === "Book a table") app.querySelector("[data-booking-conflict] h3")?.focus();
   });
 });
 document.addEventListener("click", (e) => {
@@ -1662,6 +1712,7 @@ document.addEventListener("click", (e) => {
     return;
   }
   if (a === "retry-availability") {
+    if (availabilityLoading) return;
     syncAvailability(true);
     syncDraft();
     return;
@@ -1673,7 +1724,8 @@ document.addEventListener("click", (e) => {
     return;
   }
   if (a === "review-booking-conflict" && editConflict) {
-    if (!editConflict.latest) return runCustomer(b, "Checking your reservation…", loadCustomerEditConflict);
+    if (!editConflict.latest) return runCustomer(b, "Checking your reservation…", loadCustomerEditConflict)
+      .then(() => app.querySelector("[data-booking-conflict] h3")?.focus());
     editingBooking = editConflict.latest;
     editConflict = null;
     customerFeedback = "Review your entries before saving again.";

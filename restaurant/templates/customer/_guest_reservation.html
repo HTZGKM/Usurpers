@@ -18,10 +18,6 @@
       <p>Check or retry your original reservation first. Once it is confirmed, you can review any changes you made.</p>
       <button type="button" class="primary" data-action="recover-reservation">Recover reservation</button>
     </section>
-    <section class="booking-review" data-booking-conflict hidden>
-      <p role="alert" data-booking-conflict-copy></p>
-      <button type="button" class="secondary" data-action="review-booking-conflict">Fetch latest reservation</button>
-    </section>
     <fieldset>
       <legend>Visit details</legend>
       <div class="twocol">
@@ -54,16 +50,22 @@
       {% for slot_id, slot in slots.items() %}<button type="button" class="choice" data-action="time:{{ slot_id }}" aria-pressed="false">{{ slot }}</button>{% endfor %}
     </fieldset>
     {% endif %}
-    <div class="booking-table-choice">
+    <div class="booking-table-choice" data-table-availability>
       <div>
         <h3>Table selection</h3>
-        <p class="summary" id="summary" role="status"></p>
+        <p class="summary" id="summary" role="status" tabindex="-1"></p>
       </div>
       <div class="booking-table-actions">
         {{ button('Choose a table', 'focus-floor', 'secondary') }}
-        <button type="button" class="secondary" data-action="retry-availability" hidden>Try again</button>
+        <button type="button" class="secondary" data-action="retry-availability" aria-describedby="summary" hidden>Retry availability</button>
       </div>
     </div>
+    <section class="booking-review" data-booking-conflict hidden>
+      <h3 tabindex="-1">Reservation changed</h3>
+      <p id="booking-conflict-copy" role="alert" data-booking-conflict-copy></p>
+      <button type="button" class="secondary" data-action="review-booking-conflict" aria-describedby="booking-conflict-copy">Fetch latest reservation</button>
+      <button type="button" class="secondary" data-action="discard" hidden>View current reservation status</button>
+    </section>
     <section class="booking-review" aria-labelledby="booking-review-title" data-booking-review hidden>
       <h3 id="booking-review-title" tabindex="-1">Review reservation</h3>
       <div data-booking-selection></div>

@@ -121,7 +121,6 @@ class CustomerPresentationTests(unittest.TestCase):
         for path, message in {
             '/auth/register': 'Creating your account…',
             '/auth/forgot-password': 'Requesting a reset email…',
-            '/auth/verify-email': 'Verifying your email…',
             '/auth/reset-password': 'Updating your password…',
         }.items():
             with self.subTest(path=path):

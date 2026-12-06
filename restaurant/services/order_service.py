@@ -193,9 +193,12 @@ def get_order(order_id, customer_phone=None):
 def get_customer_orders(customer_phone):
     with get_connection() as db:
         rows = db.execute("""
-            SELECT o.*, ROUND(COALESCE(SUM(i.total_price), 0), 2) AS total_amount
+            SELECT o.*, ROUND(COALESCE(SUM(i.total_price), 0), 2) AS total_amount,
+                   COUNT(q.queue_id) AS queued_item_count,
+                   COUNT(CASE WHEN i.status <> 'served' OR i.supply_issue IS NOT NULL THEN 1 END) AS unfinished_item_count
             FROM orders o
             LEFT JOIN order_items i ON i.order_id=o.order_id AND i.status<>'cancelled'
+            LEFT JOIN kitchen_queue q ON q.order_item_id=i.order_item_id
             WHERE o.customer_phone=?
             GROUP BY o.order_id
             ORDER BY o.created_at DESC, o.order_id DESC

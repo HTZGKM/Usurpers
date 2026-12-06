@@ -156,15 +156,20 @@ def verify_recovery_email():
     if request.method == "POST":
         require_form_request()
     form = VerifyEmailForm()
-    if request.method == "GET":
-        form.token.data = request.args.get("token", "")
     message, failed = "", False
-    if form.validate_on_submit():
-        try:
+    try:
+        if request.method == "GET":
+            form.token.data = request.args.get("token", "")
+            account_recovery.check_verification_link(form.token.data)
+        elif form.validate_on_submit():
             message = account_recovery.verify_email(form.token.data)["message"]
             form = None
-        except ServiceError as error:
-            message, failed = error.message, True
+        elif form.token.errors:
+            message, failed, form = "This verification link is incomplete.", True, None
+    except ServiceError as error:
+        message, failed = error.message, True
+        if error.code == "TOKEN_INVALID":
+            message, form = "This verification link has expired or is no longer valid.", None
     return render_template("auth/recovery.html", form=form, title="Verify recovery email", message=message, failed=failed,
                            explanation="Confirm to bind this recovery email. Your phone number remains your sign-in identifier.")
 
