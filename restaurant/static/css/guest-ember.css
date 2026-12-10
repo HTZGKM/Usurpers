@@ -381,9 +381,9 @@ html:has(#nav.guest-directory[open]) { overflow: hidden; }
 .guest-public .booking #guests option:hover { background: var(--ember-hover); }
 .guest-public .booking #guests option:checked { background: var(--ember-ink); color: var(--ember-base); }
 .guest-public .floor::before, .guest-public .floor::after { border-color: var(--ember-control-rule); }
-.guest-public :is(.wall-label, .entry-label, .bar-label) { color: var(--ember-muted); }
+.guest-public :is(.wall-label, .entry-label, .bar-label, .reception-label) { color: var(--ember-muted); }
 .guest-public .wall-label { background: var(--ember-surface); }
-.guest-public .bar-label { background: var(--ember-hover); border-color: var(--ember-control-rule); }
+.guest-public :is(.bar-label, .reception-label) { background: var(--ember-hover); border-color: var(--ember-control-rule); }
 .guest-public .seat::before, .guest-public .seat::after { background: #777; }
 .guest-public .seat:enabled:hover:not([aria-pressed="true"]) { background: #303030; }
 .guest-public .seat:disabled { background: repeating-linear-gradient(135deg, #111 0 4px, #222 4px 5px); color: #888; border-color: var(--ember-control-rule); } /* taste-skill-ignore: hatching distinguishes unavailable tables without relying on color. */

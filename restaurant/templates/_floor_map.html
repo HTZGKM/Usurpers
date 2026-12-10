@@ -1,15 +1,78 @@
+{% macro box(x,y,w,d,h,fill,base=0,r=0) -%}
+<rect x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ d }}" rx="{{ r }}" fill="{{ fill }}" data-height="{{ h }}" data-base="{{ base }}"/>
+{%- endmacro %}
+{% macro chair(x,y,dx=0,dy=1) -%}
+{{ box(x-9,y-9,18,18,4,'#423e32',10,4) }}
+{{ box(x-9+dx*7 if not dx else x+dx*8-2, y-9+dy*7 if not dy else y+dy*8-2, 4 if dx else 18,4 if dy else 18,12,'#716451',10,2) }}
+{%- endmacro %}
+{% macro sofa(x,y,w) -%}
+{{ box(x,y,w,28,13,'#393d35',0,3) }}
+{{ box(x,y+20,w,8,11,'#565a4c',12,2) }}
+{% for i in range(3) %}{{ box(x+4+i*(w-8)/3,y+2,(w-8)/3-1,17,4,'#42483e',13,2) }}{% endfor %}
+{%- endmacro %}
 {% macro floor_map(tables, staff=false, preview=false, show_capacity=false) -%}
-<div class="floor{{ ' desk-floor' if staff }}" role="group" aria-label="Table map">
-  <span class="wall-label">Window seats</span><span class="bar-label">Service bar</span><span class="entry-label">Entrance</span>
+<div class="floor architectural-plan{{ ' desk-floor' if staff }}" role="group" aria-label="Table map">
+  <svg class="room-drawing" viewBox="0 0 1000 800" preserveAspectRatio="none" aria-hidden="true" stroke="#a6a28f" stroke-width="1.6">
+    {% set wall='#5a594d' %}{% set inner='#494b40' %}{% set glass='#546968' %}
+    {{ box(25,20,950,12,60,wall) }}{{ box(25,32,12,656,60,wall) }}{{ box(963,32,12,656,60,wall) }}
+    {% for x,w in [(25,46),(375,49),(576,44),(929,46)] %}{{ box(x,688,w,12,53,wall) }}{% endfor %}
+    {% for x,w in [(71,304),(620,309)] %}{{ box(x,691,w,6,32,glass,6) }}{% endfor %}
+    {{ box(421,700,3,76,38,inner) }}{{ box(576,700,3,76,38,inner) }}
+    <path d="M424 776 A76 76 0 0 0 500 700 A76 76 0 0 0 576 776" fill="none" stroke-width="1.4"/>
+    <g data-zone="kitchen">
+      {{ box(432,32,7,141,42,inner) }}{{ box(37,166,210,7,42,inner) }}
+      {{ box(247,166,103,7,21,'#64685b') }}{{ box(415,166,17,7,42,inner) }}
+      {{ box(48,40,350,34,25,'#51594f') }}
+      {% for x in [63,93] %}{{ box(x,46,24,22,2,'#303c3a',25,4) }}{% endfor %}
+      {{ box(240,42,64,29,2,'#302f29',25,2) }}
+      {% for x in [254,289] %}{% for y in [50,63] %}
+        <circle cx="{{ x }}" cy="{{ y }}" r="5" fill="none"/>
+      {% endfor %}{% endfor %}
+      {{ box(379,83,42,57,47,'#596159',0,2) }}
+    </g>
+    {{ box(867,32,6,131,44,inner) }}{{ box(873,93,90,5,44,inner) }}
+    {% for y in [39,102] %}{{ box(930,y+14,24,15,13,'#61645b',0,6) }}{{ box(949,y+12,9,19,20,'#494b40') }}
+      <path d="M873 {{ y+6 }} h32 a32 32 0 0 1 -32 32" fill="none"/>
+    {% endfor %}
+    {{ box(826,165,137,6,40,inner) }}{{ box(826,215,6,156,38,inner) }}{{ box(826,371,137,6,38,inner) }}
+    {{ box(928,208,27,148,20,'#393d35',0,3) }}
+    {% for y in [216,252,288,324] %}{{ box(929,y,18,30,4,'#42483e',20,2) }}{% endfor %}
+    {% for y in [238,304,370,436] %}{{ box(373,y,34,34,15,'#394335') }}
+      <path d="M379 {{ y+6 }} l22 22 m0 -22 l-22 22" stroke="#a6a697" stroke-dasharray="4 3"/>{% endfor %}
+    {% for x in [410,443,476,509,542] %}{{ box(x,476,32,22,18,'#394335',0,2) }}{% endfor %}
+    {{ box(400,501,190,7,21,inner) }}
+    {{ box(418,551,155,39,28,'#564b39') }}{{ box(431,556,26,13,9,'#2e302b',28,2) }}
+    {{ sofa(160,646,139) }}{{ sofa(705,646,139) }}
+    <g text-anchor="middle" fill="#eee5cd" stroke="none" font-family="Arial,sans-serif" font-size="13">
+      <text x="230" y="126" data-sign="Kitchen">KITCHEN</text>
+      <text x="505" y="578" data-sign="Reception">RECEPTION</text><text x="497" y="753">ENTRY</text>
+    </g>
+    {% for id,seats,x,y in tables %}
+      {% set cx=x*10 %}{% set cy=y*8 %}
+      {% if id in ['D1','D2'] %}
+        <circle cx="{{ cx }}" cy="{{ cy }}" r="30" data-top="{{ id }}" fill="#353c32"/>
+        {% set offsets = [(0,-45,0,-1),(45,0,1,0),(0,45,0,1),(-45,0,-1,0)] if seats==4 else [(-22,-39,0,-1),(22,-39,0,-1),(45,0,1,0),(22,39,0,1),(-22,39,0,1),(-45,0,-1,0)] %}
+        {% for a,b,dx,dy in offsets %}{{ chair(cx+a,cy+b,dx,dy) }}{% endfor %}
+      {% else %}
+        {% set length=seats*5+18 %}
+        <rect x="{{ cx-23 }}" y="{{ cy-length/2 }}" width="46" height="{{ length }}" rx="3" data-top="{{ id }}" fill="#353c32"/>
+        {% for side in [-1,1] %}{% for i in range(seats//2) %}
+          {{ chair(cx+side*39,cy+(i-(seats//2-1)/2)*20,side,0) }}
+        {% endfor %}{% endfor %}
+      {% endif %}
+    {% endfor %}
+  </svg>
   {% for id, seats, x, y in tables %}
+  {% set round = id in ['D1','D2'] %}
+  {% set footprint = 'left:%s%%;top:%s%%;width:%s%%;height:%s%%;border-radius:%s' % (x,y,6 if round else 4.6,7.5 if round else (seats*5+18)/8,'50%' if round else '3px') %}
   {% if preview %}
   <span class="seat seat-preview {{ 'small' if seats == 2 else 'long' if seats == 6 }}"
-        aria-label="Table {{ id }}, {{ seats }} seats" style="left:{{ x }}%;top:{{ y }}%">{{ id }}{% if show_capacity %}<small aria-hidden="true">{{ seats }} seats</small>{% endif %}</span>
+        aria-label="Table {{ id }}, {{ seats }} seats" style="{{ footprint }}">{{ id }}{% if show_capacity %}<small aria-hidden="true">{{ seats }} seats</small>{% endif %}</span>
   {% else %}
   <button type="button" class="seat {{ 'small' if seats == 2 else 'long' if seats == 6 }}"
           {% if staff %}data-desk-table="{{ id }}"{% else %}data-action="seat:{{ id }}"{% endif %}
           aria-label="Table {{ id }}, {{ seats }} seats" aria-pressed="false"
-          style="left:{{ x }}%;top:{{ y }}%">{{ id }}{% if show_capacity %}<small aria-hidden="true">{{ seats }} seats</small>{% endif %}</button>
+          style="{{ footprint }}">{{ id }}{% if show_capacity %}<small aria-hidden="true">{{ seats }} seats</small>{% endif %}</button>
   {% endif %}
   {% endfor %}
 </div>

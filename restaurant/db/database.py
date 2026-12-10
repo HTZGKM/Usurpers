@@ -106,6 +106,10 @@ DEFAULT_TABLES = [
     {"table_id": 4, "capacity": 4},
     {"table_id": 5, "capacity": 6},
     {"table_id": 6, "capacity": 6},
+    {"table_id": 7, "capacity": 2},
+    {"table_id": 8, "capacity": 4},
+    {"table_id": 9, "capacity": 4},
+    {"table_id": 10, "capacity": 6},
 ]
 
 DEFAULT_DISHES = [

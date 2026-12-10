@@ -4,8 +4,19 @@
   {{ header() }}
   <div class="room">
     <h1>Dining room</h1>
+    {% if account %}
+    <div class="room-view">
+      <button type="button" class="room-toggle" data-action="toggle-room" aria-pressed="false" aria-label="Show 3D seating view">
+        <span class="room-toggle-label" aria-hidden="true">2D</span>
+        <span class="room-toggle-label" aria-hidden="true">3D</span>
+        <span class="room-toggle-thumb" aria-hidden="true"></span>
+      </button>
+      <p class="room-view-note" data-room-note role="status"></p>
+    </div>
+    {% endif %}
     {{ floor_map(tables, preview=not account, show_capacity=true) }}
     {% if account %}
+    <div class="floor floor-3d" data-room-3d hidden aria-label="3D seating view"></div>
     <div class="legend"><span>Available</span><span class="chosen">Selected</span><span class="unavailable">Unavailable</span></div>
     <button type="button" class="secondary booking-continue" data-action="review-reservation" hidden>Review reservation</button>
     {% endif %}

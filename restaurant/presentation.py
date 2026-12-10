@@ -7,10 +7,12 @@ from restaurant.services import booking_service, dining_service, menu_service
 
 
 SLOTS = dict(enumerate(MEAL_SLOTS, 1))
+# Table centres on the architectural drawing, expressed as percentages.
 TABLE_LAYOUT = {
-    1: ("A1", 16, 23), 2: ("A2", 42, 23), 3: ("A3", 67, 23),
-    4: ("B1", 19, 53), 5: ("B2", 48, 53), 6: ("B3", 77, 53),
-    7: ("C1", 19, 81), 8: ("C2", 48, 81),
+    1: ("A1", 10, 38), 2: ("A2", 10, 66), 3: ("A3", 24, 35),
+    4: ("B1", 24, 48), 5: ("B2", 24, 61), 6: ("B3", 24, 74),
+    7: ("C1", 53, 35), 8: ("C2", 53, 49),
+    9: ("D1", 72, 35), 10: ("D2", 72, 57),
 }
 CATEGORIES = {
     "burger": "Burgers", "pizza": "Pizzas", "sides": "Sides",

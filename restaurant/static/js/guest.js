@@ -75,6 +75,8 @@ let state = blank(),
   editConflict = null,
   pendingCreation = null,
   focusedBookingId = null;
+let roomView3d = false;
+let room3d = null;
 const key = customer ? "double-portion-order-draft." + customer.username : null;
 document.addEventListener("restaurant-profile-updated", event => {
   if (!customer || typeof event.detail?.name !== "string") return;
@@ -312,8 +314,77 @@ function bookingSummary(d) {
     (d.table ? " · Table " + d.table : "")
   );
 }
+function disposeRoom3D() {
+  if (!room3d) return;
+  room3d.dispose();
+  room3d = null;
+}
+function roomNote(message) {
+  const note = app.querySelector("[data-room-note]");
+  if (note) note.textContent = message || "";
+}
+function selectRoomTable(label) {
+  if (state.booking && !editingBooking && !pendingCreation) return;
+  if (!availabilityReady()) return;
+  state.draft.table = label;
+  syncDraft();
+}
+function pushRoomState(d) {
+  if (!room3d) return;
+  const locked = Boolean(state.booking && !editingBooking && !pendingCreation);
+  const source = lastAvailability?.draft ?? d;
+  room3d.update({
+    selected: d?.table ?? "",
+    isAvailable: (label) => {
+      if (locked) return false;
+      const table = tables.find((row) => row[0] === label);
+      return Boolean(table) && available(table, source);
+    },
+  });
+}
+function syncRoom(d) {
+  const host = app.querySelector("[data-room-3d]");
+  const toggle = app.querySelector('[data-action="toggle-room"]');
+  const floor = app.querySelector(".floor-cover .floor:not(.floor-3d)");
+  if (!host || !toggle) {
+    disposeRoom3D();
+    return;
+  }
+  toggle.setAttribute("aria-pressed", String(roomView3d));
+  toggle.setAttribute("aria-label", roomView3d ? "Show 2D seating view" : "Show 3D seating view");
+  host.hidden = !roomView3d;
+  if (floor) floor.hidden = roomView3d;
+  if (!roomView3d) {
+    disposeRoom3D();
+    return;
+  }
+  if (!room3d) {
+    if (typeof window.mountRoom3D !== "function") {
+      roomView3d = false;
+      host.hidden = true;
+      if (floor) floor.hidden = false;
+      toggle.setAttribute("aria-pressed", "false");
+      roomNote("3D view could not load. Showing the floor plan.");
+      return;
+    }
+    roomNote("");
+    try {
+      room3d = window.mountRoom3D(host, { tables, reduce, onSelect: selectRoomTable });
+    } catch {
+      room3d = null;
+      roomView3d = false;
+      host.hidden = true;
+      if (floor) floor.hidden = false;
+      toggle.setAttribute("aria-pressed", "false");
+      roomNote("3D view could not start. Showing the floor plan.");
+      return;
+    }
+  }
+  pushRoomState(d);
+}
 function bookingView() {
   mount("booking");
+  disposeRoom3D();
   if (!customer) return;
   if (!state.booking && (customerQueue || customerVisit)) {
     app.querySelector(".panel h2").textContent = "Your current visit";
@@ -322,6 +393,7 @@ function bookingView() {
       btn("View your visit", "Your table", "primary");
     app.querySelector("#reservation").replaceWith(summary);
     app.querySelectorAll(".seat").forEach(button => { button.disabled = true; });
+    syncRoom(state.booking ?? state.draft);
     return;
   }
   const locked = !!state.booking && !editingBooking && !pendingCreation;
@@ -351,6 +423,7 @@ function bookingView() {
         button.dataset.action.slice(5) === table,
       );
     });
+    syncRoom(d);
     return;
   }
   form.querySelector("#date").min = today();
@@ -465,6 +538,7 @@ function syncDraft() {
     discard.textContent = reviewConflict.hidden ? "View current reservation status" : "Discard my changes";
   }
   app.querySelector("[data-booking-feedback]").textContent = customerFeedback;
+  syncRoom(d);
   persist();
 }
 function bagButton() {
@@ -1372,6 +1446,10 @@ function renderGuestPage(transition = true) {
     return;
   }
   if (previousPage === "Menu") menuScroll = scrollY;
+  if (previousPage === "Book a table" && page !== "Book a table") {
+    roomView3d = false;
+    disposeRoom3D();
+  }
   const changed = previousPage !== page,
     focusAction = document.activeElement?.dataset.action;
   previousPage = page;
@@ -1767,6 +1845,11 @@ document.addEventListener("click", (e) => {
     return;
   }
   if (!customer) return;
+  if (a === "toggle-room") {
+    roomView3d = !roomView3d;
+    syncRoom(state.booking && !editingBooking && !pendingCreation ? state.booking : state.draft);
+    return;
+  }
   if (a === "focus-floor") {
     const seat = app.querySelector('.seat[aria-pressed="true"]:enabled') ?? app.querySelector(".seat:enabled");
     seat?.focus({ preventScroll: true });
