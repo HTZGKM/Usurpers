@@ -78,6 +78,14 @@ class ServiceCloseoutTests(unittest.TestCase):
             db.execute("""INSERT INTO order_items(order_id,dish_id,quantity,unit_price,status)
                 VALUES(1,1,1,19,'waiting'),(2,1,1,19,'served'),(3,1,1,19,'waiting')""")
 
+    def test_upgrade_checkout_from_009_is_repeatable(self):
+        with psycopg.connect(self.dsn, autocommit=True) as db:
+            # The fresh schema also includes the table. Exercise the incremental DDL.
+            db.execute("DROP TABLE checkout_bills")
+        self.assertEqual(upgrade(self.dsn, 10, dry_run=True), ["010_checkout_bills.sql"])
+        self.assertEqual(upgrade(self.dsn, 10), ["010_checkout_bills.sql"])
+        self.assertEqual(upgrade(self.dsn, 10), [])
+
     def test_live_sources_and_handoff_followup(self):
         self.create_work()
         with local_clock(20, 29):

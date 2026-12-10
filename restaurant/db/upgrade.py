@@ -27,7 +27,7 @@ def upgrade(database_url, through, *, dry_run=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--through", type=int, choices=(6,7,8,9), default=9)
+    parser.add_argument("--through", type=int, choices=(6,7,8,9,10), default=10)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     url = os.environ.get("DATABASE_URL")

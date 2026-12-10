@@ -26,6 +26,7 @@ TABLES = {
     "orders": "order_id",
     "order_items": "order_item_id",
     "mutation_requests": None,
+    "checkout_bills": None,
     "waiting_queue": "queue_id",
     "kitchen_queue": "queue_id",
     "ingredients": "ingredient_id",
@@ -33,7 +34,7 @@ TABLES = {
 }
 
 TIMESTAMPS = {
-    "created_at", "arrived_at", "closed_at", "paid_at", "enqueued_at",
+    "created_at", "arrived_at", "closed_at", "paid_at", "torn_at", "enqueued_at",
     "estimated_ready_at", "called_at", "started_at", "completed_at",
 }
 
@@ -71,7 +72,7 @@ def migrate(source_path, database_url, credentials_path, *, rotate_demo=True):
                 cursor.execute(sql.SQL("SELECT 1 FROM {} LIMIT 1").format(identifier))
                 if cursor.fetchone() is not None:
                     raise RuntimeError(f"Destination table {table} already contains data.")
-                if table in {"booking_create_requests", "mutation_requests"} and table not in source_tables:
+                if table in {"booking_create_requests", "mutation_requests", "checkout_bills"} and table not in source_tables:
                     counts[table] = 0
                     continue
                 source_rows = source.execute(f"SELECT * FROM {table}")

@@ -2,22 +2,6 @@
   "art_direction": "Soulslike epic sanctuary: real stone, charcoal, antique gold, ivory linen, ember warmth. Admin palette reference #0d0e0c / #e2c898 / #ede8d8.",
   "assets": [
     {
-      "file": "hall.webp",
-      "purpose": "Homepage hero and atmosphere",
-      "source_file": "exec-6e63902d-6202-4fae-8a5a-9a7fcf78f374.png",
-      "prompt": "Use case: photorealistic-natural. Asset type: full bleed landscape website hero photograph for an original upscale restaurant with a Soulslike epic atmosphere. Create a cinematic architectural photograph of a majestic ancient stone dining hall at dusk, soaring ribbed vaults and tall pointed arches receding into mysterious deep charcoal shadows, an inviting amber hearth glowing in the distant center, a long weathered oak dining table with beautifully restrained ivory linens, burnished brass candleholders and a handful of lit ivory candles on the right middle ground, antique muted gold, warm ivory, smoky olive charcoal palette. Like a real Michelin-level restaurant carefully placed inside a medieval abbey, beautiful calm sanctuary after a long journey. Extremely sophisticated natural photography, visible tactile limestone, 35mm architectural lens, subtle atmospheric haze, rich detail, realistic indirect light, deep but readable blacks, amber candles against cool stone, no strong orange cast. Wide 3:2 landscape framing, lower left quadrant dark and visually quiet for large title overlay; architectural focal point in center/right; perspective feels monumental, generous negative space. No people, no characters, no weapons, no magical effects, no fantasy creatures, no text, no logos, no frames, no collage. Single coherent photograph, not a UI mockup.",
-      "dimensions": [
-        1536,
-        1024
-      ],
-      "bytes": 202138,
-      "format": "webp",
-      "encoding": "cwebp -q 88",
-      "generation_method": "built-in image_gen tool",
-      "generated_on": "2026-11-22",
-      "provenance": "Original AI-generated concept image for Double Portion; not a photograph of an actual venue. No external stock assets used."
-    },
-    {
       "file": "feast.webp",
       "purpose": "Menu cover and food portal",
       "source_file": "exec-01a1d9b1-2e35-467b-8c2a-ce2900454fbf.png",

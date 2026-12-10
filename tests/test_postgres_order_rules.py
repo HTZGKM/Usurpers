@@ -30,6 +30,32 @@ class PostgresOrderRulesTests(unittest.TestCase):
             except ServiceError as error:return ('error',error.code)
         with ThreadPoolExecutor(max_workers=len(actions)) as workers:return list(workers.map(run,actions))
 
+    def test_open_bill_survives_additions_and_has_one_payment_winner(self):
+        from restaurant.services.checkout import start_checkout, pay_visit, inbox
+
+        first = self.order()["order_id"]
+        with get_connection() as db:
+            db.execute("UPDATE order_items SET status='served' WHERE order_id=?", (first,))
+        owner = self.phone(0)
+        opened = self.race(lambda: start_checkout(self.visit, owner, [first], 1250),
+                           lambda: start_checkout(self.visit, None, [first], 1250))
+        self.assertEqual([status for status, _ in opened], ["ok", "ok"])
+        key = opened[0][1]["bill_id"]
+        self.assertEqual(opened[1][1]["bill_id"], key)
+        self.assertTrue(inbox(owner)["bills"][0]["requested"])
+        later = self.order()["order_id"]
+
+        def settle(phone):
+            return pay_visit(self.visit, phone, [first], 1250, bill_id=key,
+                             actor=phone or "desk", request_key="race")
+
+        results = self.race(lambda: settle(owner), lambda: settle(None))
+        self.assertEqual(sorted(status for status, _ in results), ["error", "ok"])
+        self.assertEqual(orders.get_order(first)["payment_status"], "paid")
+        self.assertEqual(orders.get_order(later)["payment_status"], "unpaid")
+        self.assertEqual(orders.get_visit_bill(self.visit)["order_ids"], [later])
+        self.assertEqual(len(inbox(owner)["bills"]), 1)
+
     def test_two_kitchens_cannot_take_last_capacity_slot(self):
         batch=[self.order() for _ in range(6)]
         for order in batch[:4]:kitchen.start_order(order['order_id'],1)

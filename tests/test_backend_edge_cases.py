@@ -109,7 +109,7 @@ class BackendEdgeCaseTests(RestaurantTestCase):
             "staff", "customers", "dining_tables", "dishes", "bookings", "booking_create_requests", "dining_sessions",
             "orders", "order_items", "mutation_requests", "waiting_queue", "kitchen_queue", "ingredients", "dish_ingredients",
             "web_sessions", "kitchen_settings", "kitchen_settings_audit", "order_resolution_audit",
-            "account_tokens", "account_link_requests", "account_mail_limits", "customer_recovery", "service_closeouts",
+            "account_tokens", "account_link_requests", "account_mail_limits", "customer_recovery", "service_closeouts", "checkout_bills",
         })
 
 

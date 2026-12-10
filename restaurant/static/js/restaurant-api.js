@@ -16,6 +16,9 @@ async function restaurantRequest(path, fields, method = fields === undefined ? "
   const type = response.headers.get("content-type") ?? "";
   const data = type.includes("application/json") ? await response.json() : null;
   if (response.ok && data?.ok) return data;
+  if (response.status === 401 && data?.error === "UNAUTHENTICATED") {
+    document.dispatchEvent(new Event("restaurant:session-expired"));
+  }
   const messages = {
     TABLE_UNAVAILABLE: "That table was just reserved. Choose another table.",
     VISIT_UNFINISHED_ITEMS: "Serve all remaining dishes before releasing this table.",
@@ -52,9 +55,10 @@ async function restaurantSeating() {
   const response = await fetch("/?fragment=seating", {
     cache: "no-store", mode: "same-origin", credentials: "same-origin", redirect: "error",
   });
+  if (response.status === 401) document.dispatchEvent(new Event("restaurant:session-expired"));
   if (!response.ok) throw new Error("Could not load table service. Sign in again if your session has expired.");
-  const document = new DOMParser().parseFromString(await response.text(), "text/html");
-  const payload = document.getElementById("restaurant-seating");
+  const fragment = new DOMParser().parseFromString(await response.text(), "text/html");
+  const payload = fragment.getElementById("restaurant-seating");
   if (!payload) throw new Error("Table service data is unavailable.");
   return JSON.parse(payload.textContent);
 }
@@ -144,11 +148,6 @@ function restaurantQuery(path, fields) {
 function restaurantCanEditOrder(order) {
   return order.status === "active" && order.payment_status === "unpaid" &&
     order.items.every(item => ["waiting", "cancelled"].includes(item.status));
-}
-
-function restaurantCanPayOrder(order) {
-  return order.status !== "cancelled" && order.payment_status === "unpaid" &&
-    Boolean(order.visit_id) && order.items?.every(item => ["served", "cancelled"].includes(item.status) && !item.supply_issue);
 }
 
 function restaurantPreorderWaiting(order, item) {
