@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from backend_test_helpers import RestaurantTestCase, restaurant_date_in, write
+from backend_test_helpers import RestaurantTestCase, restaurant_date_in, tables_with_capacity, write
 from restaurant.services.dining_service import register_arrival
 from restaurant.db.database import ensure_database, get_connection
 from restaurant.services.booking_service import create_booking
@@ -218,9 +218,9 @@ class ServiceAndApiTests(RestaurantTestCase):
         from restaurant.services.booking_service import create_booking
         from restaurant.services.common import ServiceError
         day=restaurant_date_in(10)
-        a=create_booking("甲","13900000041",day,3,6)
-        b=create_booking("乙","13900000042",day,3,6)
-        self.assertNotEqual(a["table_id"],b["table_id"])
+        tables=tables_with_capacity(6)
+        booked=[create_booking(f"客{index}",f"1390000005{index}",day,3,6) for index in range(len(tables))]
+        self.assertEqual(len({booking["table_id"] for booking in booked}),len(tables))
         with self.assertRaises(ServiceError) as caught:
             create_booking("丙","13900000043",day,3,6)
         self.assertEqual(caught.exception.status_code,409)

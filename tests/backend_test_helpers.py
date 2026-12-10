@@ -6,8 +6,13 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from restaurant.business_time import current_table_window
-from restaurant.db.database import get_connection
+from restaurant.db.database import DEFAULT_TABLES, get_connection
 from restaurant.services.session_service import create_session
+
+
+def tables_with_capacity(capacity):
+    """Seeded tables that can host a party of this size."""
+    return [table for table in DEFAULT_TABLES if table["capacity"] >= capacity]
 
 
 def bind_test_session(client, **identity):

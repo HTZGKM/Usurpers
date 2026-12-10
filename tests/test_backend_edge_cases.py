@@ -2,7 +2,7 @@
 import sqlite3
 import unittest
 
-from backend_test_helpers import RestaurantTestCase, login, restaurant_date_in, write
+from backend_test_helpers import RestaurantTestCase, login, restaurant_date_in, tables_with_capacity, write
 from restaurant.db.database import ensure_database, get_connection
 from restaurant.services.booking_service import create_booking, update_booking
 from restaurant.services.common import ServiceError
@@ -36,8 +36,8 @@ class BackendEdgeCaseTests(RestaurantTestCase):
         """RES-003: impossible edit fails atomically, original booking remains."""
         original_day, other_day = restaurant_date_in(10), restaurant_date_in(11)
         first=create_booking("甲","13910000001",original_day,1,2)
-        create_booking("乙","13910000002",other_day,3,6)
-        create_booking("丙","13910000003",other_day,3,6)
+        for index, _ in enumerate(tables_with_capacity(6)):
+            create_booking(f"占位{index}",f"1391000001{index}",other_day,3,6)
         with self.assertRaises(ServiceError):
             update_booking(first["booking_id"],other_day,3,6, expected_version=1)
         with get_connection() as db:
