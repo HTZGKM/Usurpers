@@ -86,6 +86,7 @@ class PaymentForm(FlaskForm):
 
 
 class VisitPaymentForm(FlaskForm):
+    bill_id = StringField("Bill", validators=[Optional(), Length(max=32)])
     idempotency_key = StringField("Payment submission ID", validators=[InputRequired(), Length(max=80)])
     order_ids = StringField("Orders in this bill", validators=[InputRequired()])
     total_cents = IntegerField("Bill amount", validators=[InputRequired(), NumberRange(min=0)])

@@ -146,11 +146,6 @@ function restaurantCanEditOrder(order) {
     order.items.every(item => ["waiting", "cancelled"].includes(item.status));
 }
 
-function restaurantCanPayOrder(order) {
-  return order.status !== "cancelled" && order.payment_status === "unpaid" &&
-    Boolean(order.visit_id) && order.items?.every(item => ["served", "cancelled"].includes(item.status) && !item.supply_issue);
-}
-
 function restaurantPreorderWaiting(order, item) {
   if (order.order_type !== "preorder" || item.status !== "waiting" || item.kitchen_status) return "";
   if (!order.visit_id) return "Awaiting seating";

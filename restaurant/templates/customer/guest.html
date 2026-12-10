@@ -66,9 +66,13 @@
   {% if not account %}<script defer src="{{ url_for('static', filename='js/signup-password.js') }}"></script>{% endif %}
   <script defer src="{{ url_for('static', filename='js/account-settings.js') }}"></script>
   {% if role == 'customer' %}<script defer src="{{ url_for('static', filename='js/guest-calendar.js') }}"></script>{% endif %}
+  {% if role == 'customer' %}<script defer src="/static/js/checkout-ui.js"></script>{% endif %}
   <script defer src="{{ url_for('static', filename='js/guest.js') }}"></script>
 </head>
 <body{% if not staff_links %} class="guest-public"{% endif %} data-images="{{ url_for('static', filename='images/atelier/') }}">
+  {% if role == 'customer' %}
+  {% include 'customer/_printer.html' %}
+  {% endif %}
   <main{% if not staff_links %} class="home"{% endif %} id="app">{% if not staff_links %}{{ homepage() }}{% endif %}</main>
   <dialog id="nav"{% if not staff_links %} class="guest-directory"{% endif %} aria-label="Navigation">
     <p class="nav-wordmark">Double Portion</p>

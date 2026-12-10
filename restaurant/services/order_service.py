@@ -1,3 +1,4 @@
+from .checkout import get_visit_bill, pay_visit  # Public order service API
 from restaurant.db.database import begin_read, begin_write, get_connection, insert_id, using_postgres
 from . import submission
 from .common import ServiceError, date_time, order_items, positive_int, required_text
@@ -124,45 +125,6 @@ def cancel_order_item(order_id, order_item_id, customer_phone=None, *, expected_
 
 def pay_order(order_id, customer_phone=None):
     raise ServiceError("Review and settle the whole table bill after all dishes are served.",409,code="TABLE_BILL_REQUIRED")
-
-
-def _bill(db, visit_id, customer_phone=None):
-    visit=db.execute("SELECT * FROM dining_sessions WHERE visit_id=?",(visit_id,)).fetchone()
-    if not visit or (customer_phone and visit["customer_phone"] != customer_phone):
-        raise ServiceError("Dining visit not found.",404,code="NOT_FOUND")
-    rows=db.execute("""SELECT o.order_id,o.payment_status,COALESCE(SUM(CASE WHEN i.status<>'cancelled' THEN i.total_price ELSE 0 END),0) AS total
-        FROM orders o LEFT JOIN order_items i USING(order_id) WHERE o.visit_id=? AND o.status<>'cancelled'
-        GROUP BY o.order_id,o.payment_status""",(visit_id,)).fetchall()
-    due={r["order_id"]:round(float(r["total"])*100) for r in rows if r["payment_status"]=='unpaid'}
-    unfinished=db.execute("""SELECT 1 FROM order_items i JOIN orders o USING(order_id)
-        WHERE o.visit_id=? AND (i.status NOT IN ('served','cancelled') OR i.supply_issue IS NOT NULL) LIMIT 1""",(visit_id,)).fetchone()
-    reason = "Serve every dish and resolve all substitutions before payment." if unfinished else (
-        "This visit is no longer seated." if visit["status"]!='seated' else "No outstanding balance." if not due else None)
-    return dict(visit_id=visit_id,order_ids=sorted(due),total_cents=sum(due.values()),can_pay=reason is None,blocked_reason=reason)
-
-
-def get_visit_bill(visit_id, customer_phone=None):
-    with get_connection() as db:
-        begin_read(db)
-        return _bill(db,positive_int(visit_id,"visit_id"),customer_phone)
-
-
-def pay_visit(visit_id, customer_phone, expected_ids, expected_cents, *, request_key=None, actor=None):
-    visit_id=positive_int(visit_id,"visit_id")
-    identity=actor or customer_phone
-    payload=[visit_id,sorted(expected_ids),expected_cents]
-    with get_connection() as db:
-        begin_write(db)
-        previous=submission.replay(db,"table-payment",identity,request_key,payload)
-        if previous is not None: return dict(previous,already_paid=True)
-        bill=_bill(db,visit_id,customer_phone)
-        if not bill["can_pay"]: raise ServiceError(bill["blocked_reason"],409,code="BILL_NOT_READY")
-        if set(bill["order_ids"]) != set(expected_ids) or bill["total_cents"] != expected_cents:
-            raise ServiceError("The table bill changed. Review its current orders and amount.",409,code="BILL_CHANGED")
-        for oid in bill["order_ids"]:
-            db.execute("UPDATE orders SET payment_status='paid',paid_at=CURRENT_TIMESTAMP,version=version+1 WHERE order_id=? AND payment_status='unpaid'",(oid,))
-        result=dict(visit_id=visit_id,order_ids=bill["order_ids"],total_cents=bill["total_cents"],payment_status="paid",already_paid=False)
-        return submission.record(db,"table-payment",identity,request_key,payload,result)
 
 
 def _order_detail_items(db, order_id):

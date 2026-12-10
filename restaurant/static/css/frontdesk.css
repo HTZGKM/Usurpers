@@ -586,3 +586,15 @@ main.frontdesk-page {
   .desk-tasks button { padding-inline: 8px; }
   .desk-booking .desk-booking-time { white-space: normal; }
 }
+
+dialog.desk-checkout { width:min(420px,93vw); max-height:90dvh; padding:24px; border:1px solid #927747; background:#171510; color:#f9eedb; border-radius:18px; margin:auto }
+.desk-checkout::backdrop { background:#080705bc }
+.desk-checkout h2 { font:normal 28px/1.2 Georgia,serif; margin:0 0 12px }
+.desk-checkout p,.desk-checkout ul { font:14px/1.45 system-ui; color:#d7cebf; margin:8px 0 16px }
+.desk-checkout ul { padding-left:20px; max-height:22vh; overflow:auto }
+dialog.desk-checkout form button[value] { display:block; width:100%; margin-top:8px; padding:13px; border:1px solid #987b50; background:#2a2319; color:#f8da9f; font:600 15px/1.35 system-ui; border-radius:10px; cursor:pointer }
+dialog.desk-checkout form button:is([value=web],[value=received]) { background:#efd09a; color:#221b0d }
+dialog.desk-checkout form button[value=cancel] { background:transparent; border-color:#60594b; color:#f6ebd9 }
+.desk-checkout button:disabled { opacity:.55; cursor:default }
+.desk-checkout button:enabled:hover { filter:brightness(1.13) }
+.desk-confetti { position:fixed; pointer-events:none; z-index:9999; top:56%; left:50%; width:7px; height:12px; border-radius:1px }

@@ -152,8 +152,6 @@ const aliases = {
   "Your bag": "Your table",
   "Review order": "Your table",
   "Order status": "Your table",
-  "Confirm payment": "Your table",
-  "Payment receipt": "Your table",
   "Bag empty": "Your table",
   "Awaiting check-in": "Your table",
   "Dish details": "Menu/pizza",
@@ -811,9 +809,7 @@ async function refreshCustomer({ background = false } = {}) {
     const orders = orderData.orders;
     if (version !== customerRefreshVersion || (background && !visitUpdatesAllowed())) return;
     const queue = reservationFlow ? reservationData.queue : waitlist.queue;
-    const bill = billData ? { hasOrders: orders.some(row => row.visit_id === visit.visit_id && row.status !== "cancelled"),
-      orderIds: billData.bill.order_ids, totalCents: billData.bill.total_cents,
-      canPay: billData.bill.can_pay, blockedReason: billData.bill.blocked_reason } : null;
+    const bill = billData ? currentVisitBill(billData.bill, orders) : null;
     const reservations = reservationData.bookings.map(bookingRecord);
     const openDetails = new Map();
     if (background) {
@@ -1063,7 +1059,8 @@ function renderVisitHistory(openOrders, openDetails) {
     const number = (order.order_type === "preorder" ? "Preorder #" : "Order #") + order.order_id;
     const paymentLabels = { paid: "Paid", refunded: "Refunded", partially_refunded: "Partially refunded" };
     const payment = order.payment_status === "unpaid" && order.status !== "cancelled"
-      ? (order.visit_id && order.unfinished_item_count === 0 ? "Payment due" : "Pay after all dishes are served")
+      ? (customerBill?.later && !customerBill.orderIds.includes(order.order_id) && order.visit_id === customerVisit?.visit_id ? "Next bill" :
+        order.visit_id && order.unfinished_item_count === 0 ? "Payment due" : "Pay after all dishes are served")
       : paymentLabels[order.payment_status];
     const amount = Number(order.total_amount);
     const table = tableLabel(order.table_id);
@@ -1126,11 +1123,14 @@ function renderSubmittedOrder(body, order) {
     (restaurantCanEditOrder(order)
       ? btn("Edit order", "edit-submitted-order") + btn("Cancel order", "cancel-submitted-order", "secondary order-destructive") : "") +
     (order.payment_status === "unpaid" && order.visit_id
-      ? '<p>Settle all orders together using the table bill after every item has been served or cancelled.</p>' : "");
+      ? (customerBill?.canPay && customerBill.orderIds.includes(order.order_id)
+          ? btn("Pay table bill · ¥" + customerBill.totalCents / 100, "pay-visit", "primary")
+          : "<p>Check the table bill for this order. Dishes added after checkout starts are billed separately.</p>") : "");
   body.onclick = async event => {
     const button = event.target.closest("button[data-action]");
     if (!button) return;
     const action = button.dataset.action;
+    if (action === "pay-visit") return; // Handled by the shared visit action.
     if (action === "edit-submitted-order") {
       const available = dishes.filter(dish => !dish.sold)
         .map(dish => ({ dish_id: dish.id, dish_name: dish.name, price: dish.price }));
@@ -1223,16 +1223,12 @@ function preorderMarkup(blocked) {
     '</select></label><button type="submit" class="primary"' + (blocked ? ' disabled' : '') +
     '>Preorder from your bag</button></form>';
 }
-function currentVisitBill(visit, orders) {
-  if (!visit) return null;
-  const current = orders.filter(order => order.visit_id === visit.visit_id && order.status !== "cancelled");
-  const due = current.filter(order => order.payment_status === "unpaid");
+function currentVisitBill(quote, orders) {
+  if (!quote) return null;
   return {
-    hasOrders: current.length > 0,
-    orderIds: due.map(order => order.order_id),
-    totalCents: due.reduce((total, order) => total + Math.round(Number(order.total_amount) * 100), 0),
-    canPay: due.length > 0 && due.every(restaurantCanPayOrder),
-    blockedReason: "Payment is available after all dishes have been served or cancelled and any replacements are resolved.",
+    hasOrders: quote.order_ids.length > 0 || orders.some(o => o.visit_id === quote.visit_id && o.status !== "cancelled"),
+    later: quote.later_orders, orderIds: quote.order_ids, totalCents: quote.total_cents,
+    canPay: quote.can_pay, blockedReason: quote.blocked_reason,
   };
 }
 
@@ -1243,7 +1239,7 @@ function visitBillMarkup(bill) {
   return '<section class="visit-access visit-summary visit-bill" aria-labelledby="visit-bill-title">' +
     '<div class="visit-summary-heading"><h3 id="visit-bill-title">Table bill</h3><strong>' + amount + '</strong></div>' +
     (count ? '<p>' + count + (count === 1 ? ' unpaid order' : ' unpaid orders') + ' for this visit</p>' +
-      (bill.canPay ? btn("Record " + amount + " payment", "pay-visit", "primary") : '<p>' + esc(bill.blockedReason || "Waiting for all dishes to be served or cancelled.") + '</p>') : '<p>No balance due for this visit.</p>') + '</section>';
+      (bill.canPay ? (bill.later ? "<p>New dishes will be billed separately.</p>" : "") + btn("Pay " + amount, "pay-visit", "primary") : '<p>' + esc(bill.blockedReason || "Waiting for all dishes to be served or cancelled.") + '</p>') : '<p>No balance due for this visit.</p>') + '</section>';
 }
 
 function visitView(openDetails = new Map()) {
@@ -1255,7 +1251,7 @@ function visitView(openDetails = new Map()) {
   const lines = state.bag;
   const value = mealTotal(lines);
   const blocked = lines.some((line) => menu.get(line.key)?.sold);
-  let body = visitSummary() + visitBillMarkup(customerBill);
+  let body = visitSummary() + visitBillMarkup(customerBill) + '<div data-saved-receipts></div>';
   if (lines.length) {
     body += '<div id="lines">' + lines.map((line) => mealLineMarkup(line, true)).join("") + "</div>";
     body += '<div class="pair"><span>Bag total</span><strong class="rolling-price" data-bag-total aria-live="polite" aria-atomic="true"></strong></div>';
@@ -1293,6 +1289,7 @@ function visitView(openDetails = new Map()) {
     updateRollingPrice(previousTotal ?? total, value);
   }
   renderVisitHistory(openOrders, openDetails);
+  tableCheckout.render();
   for (const id of cancelledLists) {
     const list = app.querySelector('[data-order-record="' + id + '"] .restaurant-cancelled-items');
     if (list) list.open = true;
@@ -1401,6 +1398,7 @@ function renderGuestPage(transition = true) {
   } else {
     mount({ Home: "home", Delivery: "delivery", Journal: "journal", "Journal/archive": "journal-archive" }[page]);
   }
+  if (customer && (page === "Home" || page === "Your table")) tableCheckout.refresh();
   app.toggleAttribute("data-guest-enter", changed && !reduce.matches);
   prepareGuestHeading(app.querySelector("h1"));
   for (const link of document.querySelectorAll(".guest-navigation [data-action], .guest-directory .nav-link")) {
@@ -1858,20 +1856,8 @@ document.addEventListener("click", (e) => {
   if (a === "pay-visit" && customerVisit) {
     const bill = customerBill;
     if (!bill?.canPay || !bill.orderIds.length) return;
-    runCustomer(b, "Recording your payment…", async () => {
-      try {
-        const { payment, recoveredPrevious } = await restaurantSubmitOnce("/visits/" + customerVisit.visit_id + "/pay", {
-          order_ids: bill.orderIds.join(","), total_cents: bill.totalCents,
-        });
-        const count = payment.order_ids.length;
-        customerFeedback = recoveredPrevious ? "Previous payment recovered. Review any remaining balance before making another payment." : payment.already_paid ? "Those orders are already paid." :
-          "Payment recorded for " + count + (count === 1 ? " order." : " orders.");
-      } catch (error) {
-        if (error.code === "BILL_CHANGED") await refreshCustomer();
-        throw error;
-      }
-      await refreshCustomer();
-    });
+    const visitId = customerVisit.visit_id;
+    runCustomer(b, "Opening your bill…", () => tableCheckout.start(visitId, bill));
     return;
   }
 });
@@ -1887,6 +1873,7 @@ if (customer && history.state?.returnTo?.startsWith("#")) {
 show(false);
 if (customer && customerPage()) refreshCustomer();
 if (customer) {
+  tableCheckout.listen();
   const checkVisit = async () => {
     if (checkingVisit || !visitUpdatesAllowed()) return;
     checkingVisit = true;

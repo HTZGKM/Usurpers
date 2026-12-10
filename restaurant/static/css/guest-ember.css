@@ -400,3 +400,30 @@
   .guest-public .journal-archive-page > .guest-navigation .brand { font-size: 19px; padding-inline: 6px 9px; }
   .guest-public .journal-archive-page > .guest-navigation .book { font-size: 10px; padding-inline: 8px; }
 }
+
+/* A bill is presented directly below the guest navigation. */
+.guest-public .bill-inbox {
+  position:absolute; inset:96px auto auto 32px; z-index:4;
+  width:min(320px,calc(100% - 64px)); max-height:30%; overflow:auto;
+}
+.guest-public .receipt-notice {
+  width:100%; display:flex; gap:14px; align-items:center; text-align:left;
+  padding:14px 17px; margin-bottom:6px; border-radius:12px;
+  background:linear-gradient(112deg,#292116fa,#100e0bf7); color:#f5ddaa;
+  border:1px solid #b9975b; font:16px/1.3 Georgia,serif; cursor:pointer;
+}
+.guest-public .receipt-notice:hover { border-color:#ffe2a6; background:#36291b }
+.guest-public .receipt-notice span { min-width:0; flex:1 }
+.guest-public .receipt-notice strong { font-weight:500 }
+.guest-public .receipt-notice small { display:block; margin-top:4px; font:13px/1.4 system-ui; color:#e2d7c2; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.guest-public .receipt-notice b { font:24px Georgia,serif }
+.guest-public .receipt-notice i { width:19px; height:24px; background:#edcf93; clip-path:polygon(0 0,100% 0,100% 100%,75% 86%,50% 100%,25% 86%,0 100%); position:relative }
+.guest-public .receipt-notice i:before { content:""; position:absolute; inset:2px 2px 4px; background:repeating-linear-gradient(#edcf93 0 1px,transparent 1px 4px) center 4px/70% 10px no-repeat,#201910 }
+.guest-public dialog.checkout-printer { margin:auto; padding:0; border:none; border-radius:16px; width:min(520px,96vw); max-width:96vw; max-height:96dvh; background:#130f0b; overflow:auto }
+.guest-public dialog.checkout-printer::backdrop { background:#060503cf; backdrop-filter:blur(6px) }
+body:has(.checkout-printer[open]) { overflow:hidden }
+@media(max-width:760px){ .guest-public .bill-inbox { inset:74px auto auto 12px; width:min(300px,calc(100% - 24px)) } }
+@media(prefers-reduced-motion:no-preference){
+  .guest-public .bill-inbox .receipt-notice { animation:bill-arrival .42s ease-out both }
+  @keyframes bill-arrival { from { opacity:0; transform:translateY(-8px) } }
+}

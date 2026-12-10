@@ -50,7 +50,7 @@ test('orders use table payment and staged preorders explain the wait', () => {
   const guest = script('guest.js');
   const context = vm.createContext({
     esc:value => value, btn:(label, action) => `<button data-action="${action}">${label}</button>`,
-    pair:() => '', mealLineMarkup:line => line.name,
+    pair:() => '', mealLineMarkup:line => line.name, customerBill:null,
   });
   vm.runInContext([
     section(api, 'function restaurantCanEditOrder(', 'function restaurantOrderEditor('),
@@ -72,7 +72,6 @@ test('orders use table payment and staged preorders explain the wait', () => {
 test('the table bill includes only the open balance for the current visit', () => {
   const context = vm.createContext({ esc:value => value, btn:(label, action) => `<button data-action="${action}">${label}</button>` });
   vm.runInContext([
-    section(script('restaurant-api.js'), 'function restaurantCanPayOrder(', 'function restaurantPreorderWaiting('),
     section(script('guest.js'), 'function currentVisitBill(', 'function visitView('),
   ].join('\n'), context);
   const orders = [
@@ -83,13 +82,16 @@ test('the table bill includes only the open balance for the current visit', () =
     { order_id:9009, visit_id:4, status:'completed', payment_status:'unpaid', total_amount:65 },
     { order_id:9010, visit_id:5, status:'cancelled', payment_status:'unpaid', total_amount:20 },
   ];
-  const bill = context.currentVisitBill({ visit_id:5 }, orders.map(order => ({...order, items:[{status:"served"}]})));
+  const quote = {visit_id:5, order_ids:[9005,9006,9007], total_cents:11200, can_pay:true};
+  const bill = context.currentVisitBill(quote, orders);
+  const frozen = context.currentVisitBill({...quote, order_ids:[9005], total_cents:5200, later_orders:true}, orders);
+  assert.match(context.visitBillMarkup(frozen), /billed separately.*Pay ¥52/);
   assert.equal(bill.totalCents,11200);
   assert.deepEqual(Array.from(bill.orderIds),[9005,9006,9007]);
-  assert.match(context.visitBillMarkup(bill), /3 unpaid orders for this visit.*Record ¥112 payment/);
-  assert.match(context.visitBillMarkup({...bill, totalCents:11250}), /Record ¥112\.5 payment/);
+  assert.match(context.visitBillMarkup(bill), /3 unpaid orders for this visit.*Pay ¥112/);
+  assert.match(context.visitBillMarkup({...bill, totalCents:11250}), /Pay ¥112\.5/);
   assert.equal(context.currentVisitBill(null,orders),null);
-  assert.doesNotMatch(context.visitBillMarkup(context.currentVisitBill({ visit_id:5 },[orders[3]])),/pay-visit/);
+  assert.doesNotMatch(context.visitBillMarkup(context.currentVisitBill({ visit_id:5, order_ids:[], total_cents:0 },[orders[3]])),/pay-visit/);
 });
 
 test('open orders refresh when kitchen progress changes and defer updates while a dialog is open', async () => {

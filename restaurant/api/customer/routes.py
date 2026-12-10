@@ -14,7 +14,7 @@ from .forms import (
 from restaurant.api.frontdesk.forms import StaffBookingForm
 from flask import Blueprint, g, jsonify, request
 from restaurant.route_utils import validated_data, require_api_role
-from restaurant.services import allocation, booking_service, order_service, menu_service
+from restaurant.services import checkout, allocation, booking_service, order_service, menu_service
 from restaurant.services.common import ServiceError, positive_int
 
 customer_bp = Blueprint("customer", __name__)
@@ -24,6 +24,10 @@ customer_bp = Blueprint("customer", __name__)
 def require_customer_access():
     if request.endpoint == "customer.menu":
         return None
+    if request.endpoint in ("customer.checkout_inbox", "customer.take_receipt"):
+        return require_api_role("customer")
+    if request.endpoint == "customer.pay_visit":
+        return require_api_role("customer", "frontdesk")
     if request.path.startswith("/pay/"):
         return require_api_role("customer")
     if request.path == "/tables/available":
@@ -202,11 +206,31 @@ def pay_order(order_id):
     return jsonify({"ok": True, "payment": order_service.pay_order(order_id, owner)})
 
 
+@customer_bp.get("/checkout/inbox")
+def checkout_inbox():
+    owner = g.account["username"]
+    return jsonify(ok=True, owner=owner, **checkout.inbox(owner))
+
+
+@customer_bp.post("/checkout/<bill_id>/take")
+def take_receipt(bill_id):
+    validated_data(ActionForm)
+    checkout.take_receipt(g.account["username"], bill_id)
+    return jsonify(ok=True)
+
+
+@customer_bp.post("/visits/<int:visit_id>/checkout")
 @customer_bp.post("/visits/<int:visit_id>/pay")
 def pay_visit(visit_id):
     data = validated_data(VisitPaymentForm)
     order_ids = {positive_int(value, "order_ids") for value in data["order_ids"].split(",")}
-    payment = order_service.pay_visit(visit_id, g.account["username"] if g.account["role"]=="customer" else None, order_ids, data["total_cents"], request_key=data["idempotency_key"], actor=g.account["role"]+":"+g.account["username"])
+    role, username = g.account["role"], g.account["username"]
+    owner = username if role == "customer" else None
+    if request.path.endswith("/checkout"):
+        return jsonify(ok=True, bill=checkout.start_checkout(visit_id, owner, order_ids, data["total_cents"]))
+    payment = checkout.pay_visit(visit_id, owner, order_ids, data["total_cents"],
+                                 bill_id=data.get("bill_id"), request_key=data["idempotency_key"],
+                                 actor=role + ":" + username)
     return jsonify(ok=True, payment=payment)
 
 

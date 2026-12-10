@@ -329,6 +329,84 @@ function mountFrontdeskWorkspace(workspace, navigate, reservationFlow) {
     ).join("") || "<p>No orders found.</p>";
   }
 
+  function celebratePayment() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    for (let i = 0; i < 56; i++) {
+      const piece = document.createElement("i");
+      piece.className = "desk-confetti";
+      piece.setAttribute("aria-hidden", "true");
+      piece.style.background = ["#edc779", "#f7efcf", "#ce7759", "#6cbb9a"][i % 4];
+      document.body.append(piece);
+      const dx = Math.random() * 94 - 47;
+      const arc = 12 + Math.random() * 37;
+      const burst = piece.animate([
+        {transform:"translate(0,0) rotate(0deg)"},
+        {transform:"translate(" + dx*.65 + "vw,-" + arc + "vh) rotate(330deg)", offset:.38},
+        {transform:"translate(" + dx + "vw,46vh) rotate(850deg)", opacity:0},
+      ], {duration:1100 + Math.random()*720, easing:"ease-out"});
+      burst.onfinish = burst.oncancel = () => piece.remove();
+    }
+  }
+
+  async function choosePayment(bill) {
+    const base = "/visits/" + bill.visit_id;
+    const box = document.createElement("dialog");
+    box.className = "desk-checkout";
+    box.setAttribute("aria-labelledby", "desk-checkout-heading");
+    const amount = "¥" + bill.total_cents / 100;
+    box.innerHTML = '<form method="dialog"><h2 id="desk-checkout-heading">Table ' +
+      esc(tableLabel(bill.table_id)) + ' · ' + amount + '</h2><p>Orders ' +
+      bill.order_ids.map(id => "#" + id).join(", ") + '</p><ul>' +
+      bill.items.map(i => '<li>' + i.quantity + ' × ' + esc(i.name) + ' · ¥' + i.cents/100 + '</li>').join("") +
+      '</ul><p>' + (bill.later_orders ? 'Later orders are billed separately.' : 'Any dishes added later will be billed separately.') +
+      '</p><button value="web"' + (bill.web_available && !bill.requested ? "" : " disabled") +
+      '>Request website payment</button><p>' + (!bill.web_available ? "No active account linked." :
+        bill.requested ? "Already requested. Awaiting customer payment." : "Send a reminder only. No payment will be recorded.") +
+      '</p><button value="counter">Pay at counter</button><p>Record cash or card received by staff. Simulated checkout.</p>' +
+      '<button value="cancel" autofocus>Cancel</button></form>';
+    document.body.append(box);
+    const key = crypto.randomUUID();
+    const fields = {order_ids:bill.order_ids.join(","), total_cents:bill.total_cents, idempotency_key:key};
+    if (bill.bill_id) fields.bill_id = bill.bill_id;
+    let checking = false;
+    const watch = setInterval(async () => {
+      if (checking || document.hidden || !box.open) return;
+      checking = true;
+      try {
+        const {bill:current} = await restaurantRequest(base + "/bill");
+        if (box.open && (!current.can_pay || current.total_cents !== bill.total_cents ||
+            current.order_ids.join(",") !== fields.order_ids)) box.close("changed");
+      } catch { /* The write transaction also validates the reviewed quote. */ }
+      finally { checking = false; }
+    }, 3500);
+    try {
+      const choice = () => new Promise(resolve => {
+        box.returnValue = "";
+        box.onclose = () => resolve(box.returnValue);
+        box.showModal();
+      });
+      let value = await choice();
+      if (value === "counter") {
+        box.querySelector("form").innerHTML = '<h2 id="desk-checkout-heading">Cash or card received?</h2><p>Table ' +
+          esc(tableLabel(bill.table_id)) + ' · ' + amount + ' · ' + bill.order_ids.map(id => "#" + id).join(", ") +
+          '</p><button value="received">Confirm ' + amount + ' received</button><button value="cancel" autofocus>Cancel</button>';
+        value = await choice();
+      }
+      if (value === "changed") return "This bill was settled or changed. Check the updated balance before collecting payment.";
+      if (value === "web") {
+        await restaurantRequest(base + "/checkout", fields);
+        return "Bill sent to the customer. Awaiting payment.";
+      }
+      if (value !== "received") return;
+      const {payment} = await restaurantRequest(base + "/pay", fields);
+      if (!payment.already_paid) celebratePayment();
+      return "Payment complete · Table " + tableLabel(bill.table_id) + " · " + amount + " received.";
+    } finally {
+      clearInterval(watch);
+      box.remove();
+    }
+  }
+
   function renderCloseControls(orders) {
     let message = "";
     if (!orders) message = "Checking whether this table can be released…";
@@ -337,6 +415,8 @@ function mountFrontdeskWorkspace(workspace, navigate, reservationFlow) {
     } else if (orders.some(order => order.items.some(item => item.supply_issue || !["served", "cancelled"].includes(item.status)))) {
       message = "Serve all remaining dishes before releasing this table.";
     }
+    find("[data-pay-table]").hidden = !orders?.some(order =>
+      order.status !== "cancelled" && order.payment_status === "unpaid");
     const releaseNotice = find("[data-service-feedback]");
     if (releaseNotice.textContent !== message) releaseNotice.textContent = message;
     find("[data-close-desk-visit]").disabled = Boolean(message);
@@ -476,6 +556,7 @@ function mountFrontdeskWorkspace(workspace, navigate, reservationFlow) {
   async function update(work) {
     if (pending) return;
     pending = true;
+    find("[data-pay-table]").disabled = true;
     workspace.setAttribute("aria-busy", "true");
     ++revision;
     workspaceNotice.textContent = "";
@@ -491,7 +572,7 @@ function mountFrontdeskWorkspace(workspace, navigate, reservationFlow) {
     } catch (error) {
       workspaceNotice.textContent = error.message;
       if (["BOOKING_CHANGED", "CHECK_IN_REFRESH_REQUIRED", "WAITLIST_CHANGED", "TABLE_UNAVAILABLE",
-        "WAITLIST_PRIORITY", "ARRIVAL_WINDOW", "TABLE_NOT_READY", "ORDER_CHANGED", "BILL_CHANGED"].includes(error.code)) {
+        "WAITLIST_PRIORITY", "ARRIVAL_WINDOW", "TABLE_NOT_READY", "ORDER_CHANGED", "BILL_CHANGED", "BILL_NOT_READY"].includes(error.code)) {
         try { await refresh(); } catch {}
       }
       if (dialog.open) {
@@ -503,6 +584,7 @@ function mountFrontdeskWorkspace(workspace, navigate, reservationFlow) {
       }
     } finally {
       pending = false;
+      find("[data-pay-table]").disabled = false;
       workspace.setAttribute("aria-busy", "false");
     }
   }
@@ -729,9 +811,7 @@ function mountFrontdeskWorkspace(workspace, navigate, reservationFlow) {
       const id = data.payVisit || visitId;
       const {bill} = await restaurantRequest("/visits/" + id + "/bill");
       if (!bill.can_pay) return bill.blocked_reason;
-      if (!window.confirm("Record full table payment of ¥" + (bill.total_cents / 100).toFixed(2) + " for " + bill.order_ids.length + " orders?")) return;
-      const result = await restaurantSubmitOnce("/visits/" + id + "/pay", {order_ids:bill.order_ids.join(","),total_cents:bill.total_cents});
-      return result.recoveredPrevious ? "Previous payment recovered. Review any remaining table balance before another payment." : "Full table payment recorded.";
+      return choosePayment(bill);
     });
     if (button.matches("[data-desk-clear-table]")) return update(async () => {
       const row = occupancy.find(t => t.table_id === tableId);
@@ -894,7 +974,7 @@ function mountFrontdeskWorkspace(workspace, navigate, reservationFlow) {
       const table = tableLabel(chosenVisit()?.table_id);
       await restaurantRequest(data.deskWrite, {expected_version:data.orderVersion});
       if (data.deskWrite.endsWith("/serve")) return "Whole order served" + (table ? " at table " + table : "") + ".";
-      return data.deskWrite.endsWith("/pay") ? "Payment recorded." : "Item cancelled.";
+      return "Item cancelled.";
     });
     const closeConfirmation = find("[data-confirm-desk-close]");
     if (button.matches("[data-close-desk-visit],[data-keep-desk-visit]")) {
@@ -917,7 +997,7 @@ function mountFrontdeskWorkspace(workspace, navigate, reservationFlow) {
       const { order } = await restaurantRequest("/frontdesk/orders/" + record.dataset.billingOrder);
       detail.innerHTML = '<p>Total · ¥' + esc(order.total_amount) + '</p><ul class="desk-service-list">' + order.items
         .filter(item => item.status !== "cancelled").map(item => '<li>' + item.quantity + ' × ' + esc(item.dish_name) + '</li>').join("") + '</ul>' +
-        restaurantCancelledItems(order.items) + (order.visit_id && order.payment_status === "unpaid"
+        restaurantCancelledItems(order.items) + (order.visit_id && order.status !== "cancelled" && order.payment_status === "unpaid"
           ? deskButton("Review table payment", 'data-pay-visit="' + order.visit_id + '"') : '');
       record.dataset.loaded = "true";
     } catch (error) {
