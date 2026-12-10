@@ -29,6 +29,8 @@
       font-display: swap;
     }
   </style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/home-gallery.css') }}">
+  <script defer src="{{ url_for('static', filename='js/home-gallery.js') }}"></script>
   <script defer src="{{ url_for('static', filename='js/guest-motion.js') }}"></script>
   <meta name="description" content="Double Portion. Stone-baked pizza, burgers from the flame, and a little warmth shared. Explore the menu and find your table.">
   {% endif %}
@@ -73,8 +75,9 @@
   {% if role == 'customer' %}
   {% include 'customer/_printer.html' %}
   {% endif %}
-  <main{% if not staff_links %} class="home"{% endif %} id="app">{% if not staff_links %}{{ homepage() }}{% endif %}</main>
+  <main{% if not staff_links %} class="home"{% endif %} id="app">{% if not staff_links %}{{ homepage(role) }}{% endif %}</main>
   <dialog id="nav"{% if not staff_links %} class="guest-directory"{% endif %} aria-label="Navigation">
+    {% if not staff_links %}<span class="directory-logo" aria-hidden="true"></span>{% endif %}
     <p class="nav-wordmark">Double Portion</p>
     <button type="button" class="close" id="close" aria-label="Close navigation" autofocus>×</button>
     <nav class="nav-links" aria-label="Restaurant navigation">
@@ -111,7 +114,7 @@
         </div>
       </dialog>
     {% endif %}
-    <template id="view-home">{{ homepage() }}</template>
+    <template id="view-home">{{ homepage(role) }}</template>
     <template id="view-menu">{% include 'customer/_guest_menu.html' %}</template>
     <template id="view-booking">{% include 'customer/_guest_reservation.html' %}</template>
     <template id="view-account">{% include 'customer/_guest_account.html' %}</template>

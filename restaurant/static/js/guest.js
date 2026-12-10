@@ -1391,7 +1391,9 @@ function renderGuestPage(transition = true) {
   else if (page === "My account") {
     mount("account");
     if (customer) renderAccountReservation();
-    if (!account && history.state?.signedOut) {
+    if (!account && history.state?.expired) {
+      setAccountMode("login", "Your session expired. Sign in again to continue.");
+    } else if (!account && history.state?.signedOut) {
       history.replaceState(null, "");
       setAccountMode("login", "You have signed out.");
     }
@@ -1539,7 +1541,73 @@ async function submitAccountForm(form) {
   }
 }
 
-document.querySelector("#close").onclick = () => nav.close();
+const directoryLogo = nav.querySelector(".directory-logo");
+let logoSource;
+
+// Measure both ends again on close in case the viewport changed while open.
+function logoOrigin() {
+  if (!logoSource?.isConnected || !directoryLogo) return "none";
+  const source = logoSource.getBoundingClientRect();
+  const target = directoryLogo.getBoundingClientRect();
+  if (!source.width || !target.width) return "none";
+  const dx = source.left + source.width / 2 - target.left - target.width / 2;
+  const dy = source.top + source.height / 2 - target.top - target.height / 2;
+  return `translate(${dx}px, ${dy}px) scale(${source.width / target.width})`;
+}
+
+function openDirectoryLogo(button) {
+  nav.scrollTop = 0;
+  logoSource = button.querySelector(".nav-menu-icon");
+  if (!directoryLogo || reduce.matches) return;
+  directoryLogo.animate([
+    { transform: logoOrigin() },
+    { transform: "scale(1.12) rotate(-6deg)", offset: .62 },
+    { transform: "none" },
+  ], { duration: 410, easing: "cubic-bezier(.22,.72,.24,1)" });
+}
+
+async function closeDirectory(selected) {
+  if (!nav.open || nav.hasAttribute("data-closing")) return;
+  if (directoryLogo && !reduce.matches) {
+    if (selected) selected.setAttribute("data-departing", "");
+    const current = getComputedStyle(directoryLogo).transform;
+    directoryLogo.getAnimations().forEach(animation => animation.cancel());
+    nav.setAttribute("data-closing", "");
+    const flight = directoryLogo.animate([
+      { transform: current },
+      { transform: logoOrigin() },
+    ], { duration: 270, easing: "cubic-bezier(.42,0,.2,1)", fill: "both" });
+    await flight.finished.catch(() => {});
+    flight.cancel();
+    if (selected) selected.removeAttribute("data-departing");
+    nav.removeAttribute("data-closing");
+  }
+  nav.close();
+  if (selected) go(selected.dataset.action);
+}
+
+document.querySelector("#close").onclick = () => closeDirectory();
+if (nav.classList.contains("guest-directory")) {
+  nav.addEventListener("cancel", event => {
+    event.preventDefault();
+    closeDirectory();
+  });
+  // A native dialog retargets backdrop events to the dialog itself.
+  const outside = event => {
+    const box = nav.getBoundingClientRect();
+    return event.target === nav && (event.clientX < box.left || event.clientX >= box.right ||
+      event.clientY < box.top || event.clientY >= box.bottom);
+  };
+  let backdropPress = false;
+  nav.addEventListener("pointerdown", event => {
+    backdropPress = event.isPrimary && event.button === 0 && outside(event);
+  });
+  nav.addEventListener("pointercancel", () => { backdropPress = false; });
+  nav.addEventListener("click", event => {
+    if (backdropPress && outside(event)) closeDirectory();
+    backdropPress = false;
+  });
+}
 dishSheet?.addEventListener("cancel", (e) => {
   e.preventDefault();
   leaveDetail();
@@ -1658,7 +1726,8 @@ document.addEventListener("click", (e) => {
   const a = b.dataset.action;
   if (a === "navigation") {
     nav.showModal();
-    animate(nav, 200);
+    if (isStaff) animate(nav, 200);
+    else openDirectoryLogo(b);
     return;
   }
   if (isStaff) {
@@ -1666,6 +1735,7 @@ document.addEventListener("click", (e) => {
     return;
   }
   if (names.includes(a)) {
+    if (nav.contains(b)) return closeDirectory(b);
     go(a);
     return;
   }
@@ -1867,6 +1937,18 @@ window.addEventListener("hashchange", () => {
 });
 window.addEventListener("scroll", syncMenuCategory, { passive: true });
 window.addEventListener("resize", syncMenuCategory);
+if (customer) {
+  // One reload for all concurrent 401s. The server renders fresh identity and CSRF
+  // data. Preserve the destination only, never replay an interrupted write.
+  document.addEventListener("restaurant:session-expired", () => {
+    ++customerRefreshVersion;
+    history.replaceState({ expired: true, returnTo: location.hash || "#Home" }, "", "#My%20account");
+    location.reload();
+  }, { once: true });
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) location.reload();
+  });
+}
 if (customer && history.state?.returnTo?.startsWith("#")) {
   history.replaceState(null, "", history.state.returnTo);
 }
