@@ -251,7 +251,7 @@
 .guest-public .journal-article p { font: 400 15px/1.8 var(--ember-reading); color: var(--ember-ink); }
 .guest-public .journal-photo img { border-radius: 6px; }
 .guest-public .account-page .panel { background: var(--ember-panel); }
-.guest-public #nav.guest-directory { background: var(--ember-base); border: 1px solid var(--ember-rule); }
+.guest-public #nav.guest-directory { inset: clamp(16px, 3vmin, 32px); background: var(--ember-base); border: 1px solid var(--ember-rule); }
 .guest-public #nav .nav-wordmark { color: var(--ember-ink); font-size: 24px; font-style: normal; }
 .guest-public #nav .nav-link { font-family: var(--ember-display); text-transform: none; font-style: normal; color: var(--ember-ink); }
 .guest-public #nav .nav-link:hover { color: var(--ember-gold); transform: translateX(4px); }
@@ -299,7 +299,7 @@
 .guest-public .delivery-hours dt::after, .guest-public .journal-article-heading::after { border-color: var(--ember-rule); }
 .guest-public .journal-article-heading::after { margin-left: 0; }
 .guest-public .journal-archive-page > .guest-navigation { background: var(--ember-base); border-bottom: 1px solid var(--ember-rule); padding-bottom: 12px; } /* taste-skill-ignore: restrained rules match the requested Qitchen reference. */
-.guest-public #nav::backdrop { background: var(--ember-base); }
+.guest-public #nav::backdrop { background: rgb(0 0 0 / 68%); }
 .guest-public #nav .nav-ornament { background: var(--ember-rule); }
 .guest-public #nav .nav-ornament::before, .guest-public #nav .nav-ornament::after { border-color: var(--ember-rule); background: var(--ember-base); }
 .guest-public .motion-word { display: inline-block; white-space: nowrap; }

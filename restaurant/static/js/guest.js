@@ -1391,7 +1391,9 @@ function renderGuestPage(transition = true) {
   else if (page === "My account") {
     mount("account");
     if (customer) renderAccountReservation();
-    if (!account && history.state?.signedOut) {
+    if (!account && history.state?.expired) {
+      setAccountMode("login", "Your session expired. Sign in again to continue.");
+    } else if (!account && history.state?.signedOut) {
       history.replaceState(null, "");
       setAccountMode("login", "You have signed out.");
     }
@@ -1540,6 +1542,23 @@ async function submitAccountForm(form) {
 }
 
 document.querySelector("#close").onclick = () => nav.close();
+if (nav.classList.contains("guest-directory")) {
+  // A native dialog retargets backdrop events to the dialog itself.
+  const outside = event => {
+    const box = nav.getBoundingClientRect();
+    return event.target === nav && (event.clientX < box.left || event.clientX >= box.right ||
+      event.clientY < box.top || event.clientY >= box.bottom);
+  };
+  let backdropPress = false;
+  nav.addEventListener("pointerdown", event => {
+    backdropPress = event.isPrimary && event.button === 0 && outside(event);
+  });
+  nav.addEventListener("pointercancel", () => { backdropPress = false; });
+  nav.addEventListener("click", event => {
+    if (backdropPress && outside(event)) nav.close();
+    backdropPress = false;
+  });
+}
 dishSheet?.addEventListener("cancel", (e) => {
   e.preventDefault();
   leaveDetail();
@@ -1867,6 +1886,18 @@ window.addEventListener("hashchange", () => {
 });
 window.addEventListener("scroll", syncMenuCategory, { passive: true });
 window.addEventListener("resize", syncMenuCategory);
+if (customer) {
+  // One reload for all concurrent 401s. The server renders fresh identity and CSRF
+  // data. Preserve the destination only, never replay an interrupted write.
+  document.addEventListener("restaurant:session-expired", () => {
+    ++customerRefreshVersion;
+    history.replaceState({ expired: true, returnTo: location.hash || "#Home" }, "", "#My%20account");
+    location.reload();
+  }, { once: true });
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) location.reload();
+  });
+}
 if (customer && history.state?.returnTo?.startsWith("#")) {
   history.replaceState(null, "", history.state.returnTo);
 }
