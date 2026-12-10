@@ -1541,8 +1541,57 @@ async function submitAccountForm(form) {
   }
 }
 
-document.querySelector("#close").onclick = () => nav.close();
+const directoryLogo = nav.querySelector(".directory-logo");
+let logoSource;
+
+// Measure both ends again on close in case the viewport changed while open.
+function logoOrigin() {
+  if (!logoSource?.isConnected || !directoryLogo) return "none";
+  const source = logoSource.getBoundingClientRect();
+  const target = directoryLogo.getBoundingClientRect();
+  if (!source.width || !target.width) return "none";
+  const dx = source.left + source.width / 2 - target.left - target.width / 2;
+  const dy = source.top + source.height / 2 - target.top - target.height / 2;
+  return `translate(${dx}px, ${dy}px) scale(${source.width / target.width})`;
+}
+
+function openDirectoryLogo(button) {
+  nav.scrollTop = 0;
+  logoSource = button.querySelector(".nav-menu-icon");
+  if (!directoryLogo || reduce.matches) return;
+  directoryLogo.animate([
+    { transform: logoOrigin() },
+    { transform: "scale(1.12) rotate(-6deg)", offset: .62 },
+    { transform: "none" },
+  ], { duration: 410, easing: "cubic-bezier(.22,.72,.24,1)" });
+}
+
+async function closeDirectory(selected) {
+  if (!nav.open || nav.hasAttribute("data-closing")) return;
+  if (directoryLogo && !reduce.matches) {
+    if (selected) selected.setAttribute("data-departing", "");
+    const current = getComputedStyle(directoryLogo).transform;
+    directoryLogo.getAnimations().forEach(animation => animation.cancel());
+    nav.setAttribute("data-closing", "");
+    const flight = directoryLogo.animate([
+      { transform: current },
+      { transform: logoOrigin() },
+    ], { duration: 270, easing: "cubic-bezier(.42,0,.2,1)", fill: "both" });
+    await flight.finished.catch(() => {});
+    flight.cancel();
+    if (selected) selected.removeAttribute("data-departing");
+    nav.removeAttribute("data-closing");
+  }
+  nav.close();
+  if (selected) go(selected.dataset.action);
+}
+
+document.querySelector("#close").onclick = () => closeDirectory();
 if (nav.classList.contains("guest-directory")) {
+  nav.addEventListener("cancel", event => {
+    event.preventDefault();
+    closeDirectory();
+  });
   // A native dialog retargets backdrop events to the dialog itself.
   const outside = event => {
     const box = nav.getBoundingClientRect();
@@ -1555,7 +1604,7 @@ if (nav.classList.contains("guest-directory")) {
   });
   nav.addEventListener("pointercancel", () => { backdropPress = false; });
   nav.addEventListener("click", event => {
-    if (backdropPress && outside(event)) nav.close();
+    if (backdropPress && outside(event)) closeDirectory();
     backdropPress = false;
   });
 }
@@ -1677,7 +1726,8 @@ document.addEventListener("click", (e) => {
   const a = b.dataset.action;
   if (a === "navigation") {
     nav.showModal();
-    animate(nav, 200);
+    if (isStaff) animate(nav, 200);
+    else openDirectoryLogo(b);
     return;
   }
   if (isStaff) {
@@ -1685,6 +1735,7 @@ document.addEventListener("click", (e) => {
     return;
   }
   if (names.includes(a)) {
+    if (nav.contains(b)) return closeDirectory(b);
     go(a);
     return;
   }

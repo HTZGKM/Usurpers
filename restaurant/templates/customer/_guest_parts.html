@@ -37,13 +37,12 @@
 
 {% macro cover(asset, title, alt='') -%}
 {% set scenes = {
-  'home': ('hall', 'A vaulted stone dining hall, with a hearth and candlelit tables'),
   'place-setting': ('feast', 'Stone-baked pizza and a burger served by candlelight'),
   'account-cover': ('table', 'A candlelit table set with linen and antique brass'),
   'delivery-cover': ('feast', 'A warm feast of stone-baked pizza and burgers'),
   'journal-cover': ('hearth', 'Flames glowing inside an old stone oven')
 } %}
-{% set scene = scenes.get(asset, ('hall', alt)) %}
+{% set scene = scenes.get(asset, ('table', alt)) %}
 <div class="cover ember-cover">
   <img src="{{ url_for('static', filename='images/ember/' ~ scene[0] ~ '.webp') }}" alt="{{ scene[1] }}" width="1536" height="1024" fetchpriority="high">
   {{ header() }}
@@ -62,25 +61,30 @@
 </article>
 {%- endmacro %}
 
-{% macro homepage() -%}
-<div class="cover ember-home">
-  <img class="ember-scene" src="{{ url_for('static', filename='images/ember/hall.webp') }}" alt="Candlelit tables beneath the soaring stone arches of a quiet dining hall" width="1536" height="1024" fetchpriority="high">
+{% macro homepage(role) -%}
+<div class="cover ember-home" role="region" aria-label="Double Portion highlights" aria-roledescription="carousel">
+  <img class="ember-scene" src="{{ url_for('static', filename='images/home/burger.webp') }}" alt="Double cheeseburger with melted cheddar and pickles" width="1344" height="756" fetchpriority="high">
+  <img class="home-friends" src="{{ url_for('static', filename='images/home/friends.webp') }}" alt="Three illustrated friends sharing burgers in the restaurant" width="1344" height="756" aria-hidden="true">
   {{ header() }}
   <div class="ember-home-copy">
-    <h1>Fire <span>&amp;</span><br><em>Feast.</em></h1>
-    <p>Stone-baked pizza. Burgers from the flame.<br>A little warmth, shared.</p>
-    {{ button('Find your table', 'Book a table', 'ember-invitation') }}
+    <h1>Fire &amp; Feast.</h1>
+    <p>Stone-baked pizza. Burgers from the flame.</p>
+    <button type="button" class="ember-invitation" data-action="My account">{{ 'My account' if role == 'customer' else 'Log in' }} {{ action_arrow('home-arrow') }}</button>
   </div>
-  <span class="ember-signature" aria-hidden="true">Double Portion · The hearth is yours</span>
+  <home-gallery role="group" aria-label="Cover controls">
+    <button type="button" aria-label="Show cheeseburger" aria-pressed="true"></button>
+    <button type="button" aria-label="Show friends dining" aria-pressed="false"></button>
+    <button type="button" aria-label="Pause slideshow" class="home-play"></button>
+  </home-gallery>
 </div>
 <div class="cards ember-portals" aria-label="Explore Double Portion">
   {% for label, asset, copy, title in [
-    ('Menu', 'feast', 'From the flame, to your table.', 'The menu'),
+    ('Menu', 'menu', 'From the flame, to your table.', 'The menu'),
     ('Book a table', 'table', 'A place to settle in.', 'Take your seat'),
-    ('Journal', 'hearth', 'Stories from our kitchen.', 'By the hearth')
+    ('Journal', 'journal', 'Stories from our kitchen.', 'Our story')
   ] %}
   <button type="button" class="card ember-portal" data-action="{{ label }}" aria-label="{{ title }} — {{ label }}">
-    <img src="{{ url_for('static', filename='images/ember/' ~ asset ~ '.webp') }}" alt="" width="1536" height="1024">
+    <img src="{{ url_for('static', filename='images/home/' ~ asset ~ '.webp') }}" alt="" width="1248" height="832">
     <span class="portal-caption">
       <strong>{{ title }}</strong>
       <small>{{ copy }}</small>
@@ -89,4 +93,52 @@
   </button>
   {% endfor %}
 </div>
+<button type="button" class="about-pull" aria-controls="home-about" data-home-scroll="about">
+  About <svg width="18" height="10" viewBox="0 0 18 10" fill="none" aria-hidden="true"><path d="m2 2 7 6 7-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+</button>
+<section id="home-about" class="home-about" aria-labelledby="about-title" tabindex="-1">
+  <div class="about-story">
+    <svg class="about-sketch burger-sketch" viewBox="0 0 200 160" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 72C25 5 168 1 180 69Q181 75 174 75L27 76Q20 76 21 72ZM19 89Q26 80 37 86T59 86T82 86T105 86T128 86T151 86T179 87M32 96H166Q184 95 180 108T163 118H34Q17 118 20 105Q21 97 32 96ZM29 126Q31 145 58 145H146Q168 145 173 126ZM74 97l30 16 28-16M47 54l6-4m17-10 5 3m17 12 7-4m12-16 5 3m23 13 5 4M10 61 3 55m14-9-4-9m171 5 6-9m-2 20 9-4"/>
+    </svg>
+    <svg class="about-staff host-sketch" viewBox="0 0 180 158" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Receptionist, waistcoat and service bell -->
+      <path d="M44 44C21 39 29 12 47 14Q60 14 61 27M37 31Q37 21 47 21"/>
+      <path d="M47 67C31 37 59 17 80 23Q107 26 108 55L106 67M52 56Q73 51 82 35Q90 49 104 51"/>
+      <path d="M55 57C43 49 42 69 56 68C62 93 94 97 103 68Q107 59 104 51M68 57q3-3 7-1m16 0q4-2 7 1M72 62v2m22-2v2m-10-2 2 6-3 1m-7 5q7 7 15 0"/>
+      <path d="M66 85v8l14 9 13-10v-9M66 92Q32 100 30 129m63-37q21 6 25 21M53 97l-3 16 10 2-4 5 9 10m37-34 4 15-9 3 4 5-9 11"/>
+      <path d="M80 103q-15-11-13 3t13-1q15 10 13-3t-13 1M80 110v20m-34-8-1 7M16 133q75-2 148 0M29 141h123"/>
+      <path d="M110 127h44m-41-5c1-24 36-24 38 0Zm19-18v-6m-4 0h8m13-1 5-7m0 14 9-3M18 65l8 4m-1-16 6 7"/>
+    </svg>
+    <svg class="about-staff chef-sketch" viewBox="0 0 180 158" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Chef with a tall toque and wooden spoon -->
+      <path d="M60 54 57 40C29 33 44 5 65 15C75-1 105 3 109 15C133 3 148 35 122 42L119 56Q90 49 60 54ZM63 45q25-4 54 2M75 38l-3-12m18 11V21m14 18 4-12"/>
+      <path d="M65 55Q60 84 75 96C94 110 115 93 116 78C129 78 128 60 117 65L117 56M69 63q4-4 9-1m14 0q5-3 10 1M74 69v2m23-2v2m-13-3-3 7 4 1"/>
+      <path d="M85 81c-8-8-11 6-19 2q4 12 19 2 14 11 20-1c-8 4-12-10-20-3Zm-5 11q5 3 10 0"/>
+      <path d="M75 97v6l24 10-24 10v17m32-44v7l-12 7m-20-7q-29 6-31 33m63-33q17 2 23 16M57 130l-1 10m52-26v26M39 141q52 2 105 0"/>
+      <g fill="currentColor" stroke="none"><circle cx="84" cy="126" r="2"/><circle cx="99" cy="126" r="2"/><circle cx="84" cy="135" r="2"/><circle cx="99" cy="135" r="2"/></g>
+      <path d="M135 122l8-26c-15-10 0-36 10-30 11 5 4 30-5 31l-7 26m-13 17-2-8q-5-12 7-11l10 3q8 4-1 16m-16-11 10 3m25-74 6-7m-18 4 1-8M36 82q-9-5-3-12m-6 22q-14-8-8-19"/>
+    </svg>
+    <p class="about-kicker">About the restaurant</p>
+    <h2 id="about-title">Double Portion</h2>
+    <p>One burger each, a pizza for the table. At Double Portion, we love the crisp edges of a flame-grilled patty and the little pockets of char on a stone-baked crust.</p>
+    <p>Our favourite part comes after the first bite. Someone reaches across for a fry, a friend offers half a slice, and the last piece gets cut in two.</p>
+    <svg class="about-sketch pizza-sketch" viewBox="0 0 200 170" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M34 48Q92-3 167 41Q179 49 168 60Q164 64 157 60Q98 24 46 66Q29 69 34 48ZM46 66l50 88q4 6 8-1l53-93M53 78q9-5 14 4l4 8q6 7 10-1l-1-8q0-10 11-7M130 111l4 17q5 8 8 0l1-39M23 46 9 42m21-9-7-10m151 6 8-10m-1 21 13-4"/>
+      <circle cx="107" cy="65" r="12"/><circle cx="95" cy="111" r="10"/><path d="M122 87q3-14 16-11-1 11-16 11ZM84 60l4-5m19 77 4-6"/>
+    </svg>
+  </div>
+  <div class="about-team">
+    <p class="about-kicker">Created by</p>
+    <h3>Usurpers</h3>
+    <ul>
+      {% for name, contribution in [('Yiming Liu','Frontend & interaction design'),('Bo Zhang','Flask & routing'),('Yueying Chen','Backend services'),('Yicheng Zhu','Database design')] %}
+        <li>{{ name }}<small>{{ contribution }}</small></li>
+      {% endfor %}
+    </ul>
+  </div>
+  <footer><span>COMP3019J · Restaurant Booking &amp; Ordering</span>
+    <button type="button" data-home-scroll="top">Back to top <span aria-hidden="true">↑</span></button>
+  </footer>
+</section>
 {%- endmacro %}
