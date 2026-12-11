@@ -37,6 +37,51 @@ test("total budget, per-person budget, dietary constraints and missing party", a
   assert.equal((await parse("two people, budget $100")).budget,undefined);
 });
 
+test("operational meal request and compound English amounts resolve without a model", async () => {
+  let calls=0;
+  globalThis.restaurantRequest = async () => { calls++; throw new Error("provider timeout"); };
+  try {
+    for (const [text, expected] of [
+      ["Two guests want burgers. We can spend ninety yuan in total.",90],
+      ["The two of us want burgers tomorrow and can spend one hundred and five.",105],
+      ["For two guests, burgers please. Forty-five yuan per person.",90],
+      ["Two guests want a burger each. We can spend ninety point five yuan in total.",90.5],
+      ["Two guests want burgers; our budget is one thousand two hundred and thirty-four.",1234],
+    ]) {
+      const draft = await parse(text,{today,signedIn:true});
+      assert.deepEqual([draft.intent,draft.guests,draft.preference,draft.budget],["meal",2,"burger",expected],text);
+      const recommendation=meal([{key:"house",category:"burger",price:38}], draft);
+      assert.equal(recommendation.total,76);
+    }
+    assert.equal(calls,0);
+    const partial=await parse("Two of us want burgers tonight, no budget yet.",{today,signedIn:true});
+    assert.deepEqual([partial.intent,partial.guests,partial.preference,partial.budget],["meal",2,"burger",undefined]);
+    assert.equal(calls,1);
+    assert.equal((await parse("Burgers, for two in total")).budget,undefined);
+    assert.equal((await parse("Budget minus ninety yuan")).budget,undefined);
+  } finally {
+    delete globalThis.restaurantRequest;
+  }
+});
+
+test("a model cannot invent a budget or move a meal follow-up into booking", async () => {
+  try {
+    let intent="meal";
+    globalThis.restaurantRequest=async (path,fields) => {
+      assert.equal(fields.active_intent,"meal");
+      return {plan:{intent,guests:2,budget:199}};
+    };
+    const context={today,signedIn:true,intent:"meal"};
+    assert.equal((await parse("Two guests want burgers",context)).budget,undefined);
+    intent="booking";
+    assert.equal((await parse("Two guests want burgers",context)).intent,"meal");
+    assert.notEqual((await parse("hmm perhaps",context)).intent,"booking");
+    assert.equal((await parse("Book a table tomorrow for two at 18:30",context)).intent,"booking");
+  } finally {
+    delete globalThis.restaurantRequest;
+  }
+});
+
 test("knowledge and unsupported questions fall back without inventing restaurant details", async () => {
   assert.match((await parse("有外卖吗")).answer,/建设/);
   assert.match((await parse("Where is the restaurant located?")).answer,/preview/);

@@ -197,3 +197,38 @@ test('an empty visit recovers on the next poll after the initial order read fail
   assert.equal(ctx.customerSyncError,'');
   assert.equal(renders,1);
 });
+
+test('kitchen mutations lock the entire fieldset until the request finishes and unlock after failure', async () => {
+  const template = readFileSync(path.join(__dirname, '../restaurant/templates/kitchen/_workspace.html'), 'utf8');
+  assert.match(template, /<fieldset class="kitchen-content"[\s\S]*data-kitchen-refresh[\s\S]*data-kitchen-capacity[\s\S]*data-kitchen-lane[\s\S]*data-kitchen-category[\s\S]*<\/fieldset>/);
+  const controls = { disabled:false };
+  const field = { addEventListener() {} };
+  let click, rejectWrite;
+  const calls = [];
+  const workspace = {
+    querySelector: selector => selector === '.kitchen-content' ? controls : field,
+    addEventListener: (_, handler) => { click = handler; },
+  };
+  const context = vm.createContext({
+    document:{addEventListener() {}}, setInterval() {},
+    restaurantRequest: url => { calls.push(url); return new Promise((_, reject) => { rejectWrite = reject; }); },
+  });
+  vm.runInContext(script('kitchen.js'), context);
+  context.mountKitchenWorkspace(workspace);
+  function press(id) {
+    const button = { dataset:{kitchenItem:id,kitchenStep:'complete'}, matches:()=>false, closest:()=>null };
+    return click({target:{closest:()=>button}});
+  }
+  const first = press('11');
+  assert.equal(controls.disabled, true);
+  await press('12');
+  assert.deepEqual(calls, ['/kitchen/items/11/complete']);
+  rejectWrite(new Error('Network interrupted'));
+  await first;
+  assert.equal(controls.disabled, false);
+  const retry = press('12');
+  assert.deepEqual(calls, ['/kitchen/items/11/complete','/kitchen/items/12/complete']);
+  rejectWrite(new Error('Network interrupted'));
+  await retry;
+  assert.equal(controls.disabled, false);
+});

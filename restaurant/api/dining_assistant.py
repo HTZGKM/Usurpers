@@ -36,8 +36,9 @@ _properties = {
 _vocabulary = set("""
     a an at on of for with to by and or about around between next this coming after
     last before in within under over less than most per each total party budget about
-    zero one two three four five six seven eight nine ten eleven twelve fifteen twenty
-    thirty forty fifty sixty seventy eighty ninety hundred half quarter pair couple
+    zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen
+    fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy
+    eighty ninety hundred thousand half quarter pair couple
     me us friends friend people persons person guest guests adults children child diners
     arrive arriving arrival book booking reserve reservation reservations table booth
     seat seats seating window lunch dinner breakfast late early tonight today tomorrow
@@ -225,7 +226,7 @@ def _scnet_plan(pairs, instructions, user_input):
     return _outcome(status)
 
 
-def interpret(message, today):
+def interpret(message, today, active_intent=None):
     pairs = _scnet_keys()
     key = os.environ.get("USURPERS_AI_API_KEY")
     words = dining_words(message)
@@ -241,12 +242,17 @@ def interpret(message, today):
         "max_output_tokens": 230,
         "instructions": (
             "Interpret only the supplied dining vocabulary, in its original order. "
-            "Extract an explicit total budget in CNY, head count, 24-hour arrival time "
+            "Requests for dishes, recommendations or spending on food are meal intent. "
+            "Head count alone is not evidence of a booking. Interpret spelled-out cardinal numbers "
+            "and distinguish a stated total from a per-person allowance. "
+            "Use a supplied active intent for short follow-ups; change to booking only when the guest "
+            "asks for seating or a reservation. Extract an explicit total budget in CNY, head count, 24-hour arrival time "
             "and local ISO date relative to the supplied restaurant date. Leave unknowns null. "
             "Use restricted for exclusions and dietary requirements. Use help for unsupported "
             "requests or ambiguity. Never invent a budget, time, table or party size."
         ),
-        "input": json.dumps({"restaurant_date": today, "dining_words": words}, ensure_ascii=False),
+        "input": json.dumps({"restaurant_date": today, "dining_words": words,
+                             "active_intent": active_intent if active_intent in ("meal", "booking") else None}, ensure_ascii=False),
         "text": {"format": {"type": "json_schema", "name": "dining_intent", "strict": True,
                             "schema": {"type": "object", "properties": _properties,
                                        "required": list(_properties), "additionalProperties": False}}},
@@ -290,7 +296,7 @@ def assistant_interpret():
         return jsonify(ok=False), 400
     if not 1 <= len(message) <= 360:
         return jsonify(ok=False), 400
-    plan = interpret(message, today)
+    plan = interpret(message, today, request.form.get("active_intent"))
     response = dict(ok=True, enabled=bool(_scnet_keys() or os.environ.get("USURPERS_AI_API_KEY")),
                     plan=plan, provider_status=g.get("dining_model_status"))
     if g.get("dining_model_attempts"):

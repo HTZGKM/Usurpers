@@ -4,7 +4,24 @@
   const topics = globalThis.DiningKnowledge;
   const helpText = ["Tell me your meal budget and party size, or the date, time and party size for a table.", "可以告诉我用餐预算和人数，或告诉我订座所需的日期、到店时间和人数。"];
   let providerAvailable = true;
-  const englishNumbers = {one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,twelve:12};
+  const smallNumbers = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ");
+  const tens = "twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
+  const unitsPattern = smallNumbers.slice(1,10).join("|");
+  const belowHundred = `(?:(?:${tens.join("|")})(?:[ -]+(?:${unitsPattern}))?|${smallNumbers.join("|")})`;
+  const belowThousand = `(?:(?:${unitsPattern}|a)[ -]+hundred(?:[ -]+(?:and[ -]+)?${belowHundred})?|${belowHundred})`;
+  const cardinal = new RegExp(`\\b(?:${belowThousand}[ -]+thousand(?:[ -]+(?:and[ -]+)?${belowThousand})?|${belowThousand})\\b`, "g");
+  function englishNumber(phrase) {
+    let total = 0, group = 0;
+    for (const word of phrase.split(/[ -]+/)) {
+      if (word === "and") continue;
+      if (word === "hundred") group *= 100;
+      else if (word === "thousand") { total += group * 1000; group = 0; }
+      else if (word === "a") group += 1;
+      else if (tens.includes(word)) group += (tens.indexOf(word) + 2) * 10;
+      else group += smallNumbers.indexOf(word);
+    }
+    return String(total + group);
+  }
   function chineseNumber(word) {
     const digits = "零一二三四五六七八九";
     let value = 0, digit = 0;
@@ -29,15 +46,17 @@
     if (/(?:预算|budget|[¥￥])\s*(?:[¥￥]\s*)?-\s*\d|[−-]\d+(?:\.\d+)?\s*(?:元|块|yuan|rmb)/i.test(text)) {
       return {intent:"info",answer:zh ? "请输入大于零的人民币预算。" : "Please enter a positive budget in yuan."};
     }
-    const s = text.toLowerCase().replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|twelve)\b/g, w => englishNumbers[w])
+    const s = text.toLowerCase().replace(cardinal, englishNumber)
+      .replace(/\b(\d+) point ([0-9](?: [0-9])?)\b/g, (_, whole, digits) => whole+"."+digits.replace(" ",""))
       .replace(/(\d),(?=\d{3}\b)/g,"$1")
       .replace(/[零一二两三四五六七八九十百]+(?=\s*(?:个?人|位|名|点|时|分|元|块|圆))/g, chineseNumber);
     const result = {};
-    const guests = s.match(/(\d+)\s*(?:guests?|people|persons?|diners?|位|名|个?人)/) || s.match(/\b(?:for|party of)\s+(\d+)\b(?!\s*(?:yuan|rmb|元|:))/);
+    const guests = s.match(/(\d+)\s*(?:guests?|people|persons?|diners?|of us|位|名|个?人)/) || s.match(/\b(?:for|party of)\s+(\d+)\b(?!\s*(?:yuan|rmb|元|:))/);
     if (guests) result.guests = Number(guests[1]);
-    const amount = s.match(/(?:[¥￥]|budget(?:\s+of)?|under|within|最多|预算|人均)\s*[:：]?\s*[¥￥]?\s*(\d+(?:\.\d{1,2})?)/) || s.match(/(\d+(?:\.\d{1,2})?)\s*(?:yuan|rmb|元|块|圆)/);
+    if (/\b(?:minus|negative)\s+[¥￥]?\s*\d/.test(s)) return {intent:"info",answer:zh ? "请输入大于零的人民币预算。" : "Please enter a positive budget in yuan."};
+    const amount = s.match(/(?:[¥￥]|budget(?:\s+(?:is|of))?|spend(?:\s+up to)?|under|within|最多|预算|人均)\s*[:：]?\s*[¥￥]?\s*(\d+(?:\.\d{1,2})?)(?!\d|\.\d|\s*(?:guests?|people|diners?|minutes?|hours?|位|人))/) || s.match(/(\d+(?:\.\d{1,2})?)\s*(?:yuan|rmb|cny|元|块|圆)/);
     if (amount) {
-      const perPerson = /人均|每人|per (?:person|guest)|each\b/.test(s);
+      const perPerson = /人均|每人|per (?:person|guest)|\d(?:\s*(?:yuan|rmb|cny))?\s+each\b|\beach\s+(?:can\s+)?spend/.test(s);
       const count = result.guests || context.guests;
       if (perPerson && !count) return {intent:"meal",answer:zh ? "人均预算对应几位用餐？请一起告诉我人数和人均预算。" : "How many diners? Please include the party size and per-person budget."};
       result.budget = Math.round(Number(amount[1]) * (perPerson ? count : 1) * 100) / 100;
@@ -69,8 +88,9 @@
     const preferences = [["burger",/burger|汉堡/],["pizza",/pizza|披萨|比萨/],["drinks",/drinks?|饮料/],["sides",/sides?|小食/]].filter(([,pattern]) => pattern.test(s));
     if (preferences.length) result.preference = preferences.length === 1 ? preferences[0][0] : "mixed";
     if (/vegetarian|vegan|halal|kosher|gluten|without|no (?:meat|cheese|pork|beef|onions?)|不吃|不要|素食|清真|忌口/.test(s)) result.preference = "restricted";
-    if (/book|reserv|订座|订位|预订|预约|桌位/.test(s) || result.date || result.time) return {intent:"booking",...result};
-    if (amount || result.preference || /recommend|meal|budget|menu|推荐|点菜|搭配|预算/.test(s)) return {intent:"meal",...result};
+    if (/book|reserv|table for|订座|订位|预订|预约|桌位/.test(s)) return {intent:"booking",...result};
+    if (amount || result.preference || /recommend|meal|budget|menu|food|spend|推荐|点菜|搭配|预算/.test(s)) return {intent:"meal",...result};
+    if (result.date || result.time) return {intent:context.intent === "meal" ? "meal" : "booking",...result};
     if (result.guests && ["booking","meal"].includes(context.intent)) return {intent:context.intent,...result};
     return {intent:"help", answer:helpText[zh ? 1 : 0]};
   }
@@ -85,12 +105,15 @@
       (result.intent === "meal" && (!result.budget || !result.guests) && !result.answer && result.preference !== "restricted");
     if (!needsInterpretation || context.signedIn !== true || !providerAvailable || typeof restaurantRequest !== "function") return result;
     try {
-      const {plan,enabled} = await restaurantRequest("/assistant/interpret", {message:input, today}, "POST", AbortSignal.timeout(40000));
+      const activeIntent = ["booking","meal"].includes(context.intent) ? context.intent : "";
+      const {plan,enabled} = await restaurantRequest("/assistant/interpret", {message:input, today, active_intent:activeIntent}, "POST", AbortSignal.timeout(40000));
       if (enabled === false) providerAvailable = false;
       if (!plan || (result.intent !== "help" && plan.intent !== result.intent)) return result;
+      if (result.intent === "help" && activeIntent === "meal" && plan.intent === "booking") return result;
       if (plan.intent === "info" && Object.hasOwn(topics,plan.topic)) return {intent:"info",answer:topics[plan.topic][zh ? "zh" : "en"]};
       if (["meal","booking"].includes(plan.intent)) {
-        const fields = Object.fromEntries(["date","time","budget","guests","preference"].filter(k => plan[k] != null).map(k => [k,plan[k]]));
+        // Only a budget grounded in the customer's wording can fund a draft.
+        const fields = Object.fromEntries(["date","time","guests","preference"].filter(k => plan[k] != null).map(k => [k,plan[k]]));
         return {...fields,...(result.intent === "help" ? {} : result),intent:plan.intent};
       }
     } catch { /* Offline, timed out or unavailable. Local help remains available. */ }

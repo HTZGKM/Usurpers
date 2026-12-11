@@ -7,6 +7,32 @@ const vm = require('node:vm');
 const admin = readFileSync(path.join(__dirname, '../restaurant/static/js/admin.js'), 'utf8');
 const section = (first, next) => admin.slice(admin.indexOf(first), admin.indexOf(next));
 
+test('overview measures only actionable waiting kitchen rows from their queue entry time', () => {
+  const view = vm.createContext({ serviceDate:'2026-11-26', serviceTime:'18:00',
+    tableName:String, categories:{}, itemStatuses:{waiting:'Queued',cooking:'Cooking'},
+    paymentStatuses:{}, kitchenOrders:[] });
+  vm.runInContext([
+    section('function localTimestamp(', 'const tableName ='),
+    section('function normalizeOrders(', 'function readReservations('),
+    section('function prepQueueMetric(', 'function overview('),
+    section('function queueLanes(', 'function queuePage('),
+  ].join('\n'), view);
+  const cooking = {status:'cooking', queue_status:'cooking', queued_at:'2026-11-26 09:04:00'};
+  const waiting = {status:'waiting', queue_status:'waiting', queued_at:'2026-11-26 09:57:00'};
+  function metric(items) {
+    view.kitchenOrders = view.normalizeOrders([{order_id:1, status:'active',
+      created_at:'2026-11-25 09:00:00',items}]);
+    return view.prepQueueMetric(view.queueLanes().prep);
+  }
+  const mixed = metric([waiting, cooking, {...waiting,queue_status:null,queued_at:null},
+    {...waiting,supply_issue:'Needs replacement',queued_at:'2026-11-26 08:00:00'}]);
+  assert.equal(mixed.count,1);
+  assert.equal(mixed.caption,'Longest queue wait: 3 min');
+  assert.equal(metric([cooking]).count,0);
+  assert.equal(metric([cooking]).caption,'Preparation in progress');
+  assert.equal(metric([]).caption,'No items awaiting prep');
+});
+
 function adminTables(overrides) {
   const context = vm.createContext({
     reservationFlow: true,

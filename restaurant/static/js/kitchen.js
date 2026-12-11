@@ -2,6 +2,7 @@ function mountKitchenWorkspace(workspace) {
   const find = (selector) => workspace.querySelector(selector);
   const feedback = find("[data-kitchen-feedback]");
   const syncNotice = find("[data-kitchen-sync]");
+  const controls = find(".kitchen-content");
   const stages = {
     waiting: ["Waiting", "Start preparation", "start"],
     cooking: ["Cooking", "Mark ready", "complete"],
@@ -9,7 +10,6 @@ function mountKitchenWorkspace(workspace) {
   };
   let view = "queue";
   let revision = 0;
-  let pending = false;
   let polling = false;
   let refreshError = false;
 
@@ -137,7 +137,7 @@ function mountKitchenWorkspace(workspace) {
 
   workspace.addEventListener("click", async (event) => {
     const button = event.target.closest("button");
-    if (!button || pending) return;
+    if (!button || controls.disabled) return;
     if (button.matches("[data-kitchen-refresh]")) {
       feedback.textContent = "";
       await refresh();
@@ -145,11 +145,11 @@ function mountKitchenWorkspace(workspace) {
     }
     const { kitchenItem, kitchenStep, kitchenVersion, kitchenDish, kitchenNext, startOrder } = button.dataset;
     if (!kitchenItem && !kitchenDish && !startOrder) return;
-    pending = true;
+    controls.disabled = true;
     ++revision;
     const orderId = button.closest("[data-kitchen-ticket]")?.dataset.kitchenTicket;
     const requestedView = view;
-    button.setAttribute("aria-disabled", "true");
+    let nextFocus = button;
     refreshError = false;
     feedback.textContent = "";
     try {
@@ -168,22 +168,26 @@ function mountKitchenWorkspace(workspace) {
       const replacement = kitchenItem
         ? itemFocus(kitchenItem)
         : find('[data-kitchen-dish="' + kitchenDish + '"]');
-      (replacement ?? find('[data-kitchen-ticket="' + orderId + '"] h3') ?? find("[data-kitchen-refresh]")).focus();
+      nextFocus = replacement ?? find('[data-kitchen-ticket="' + orderId + '"] h3') ?? find("[data-kitchen-refresh]");
     } catch (error) {
       feedback.textContent = error.message;
       if (error.status === 409) await refresh();
     } finally {
-      button.removeAttribute("aria-disabled");
-      pending = false;
+      controls.disabled = false;
+      if (requestedView === view && nextFocus.isConnected &&
+          (document.activeElement === document.body || workspace.contains(document.activeElement))) {
+        nextFocus.focus({ preventScroll: true });
+      }
     }
   });
 
   find('[data-kitchen-capacity]').addEventListener('submit', async event => {
     event.preventDefault();
-    if (pending) return;
-    pending = true;
+    if (controls.disabled) return;
+    const fields = Object.fromEntries(new FormData(event.target));
+    controls.disabled = true;
     try {
-      await restaurantRequest('/kitchen/settings', Object.fromEntries(new FormData(event.target)));
+      await restaurantRequest('/kitchen/settings', fields);
       await refresh();
       feedback.textContent = 'Capacity saved. Existing work continues when the limit is lowered.';
     } catch (error) {
@@ -193,11 +197,11 @@ function mountKitchenWorkspace(workspace) {
         event.target.elements.max_active_orders.value = latest.settings.max_active_orders;
         event.target.elements.expected_version.value = latest.settings.version;
       }
-    } finally { pending = false; }
+    } finally { controls.disabled = false; }
   });
 
   async function poll() {
-    if (view !== "queue" || pending || polling || document.hidden) return;
+    if (view !== "queue" || controls.disabled || polling || document.hidden) return;
     polling = true;
     try {
       await refresh();
