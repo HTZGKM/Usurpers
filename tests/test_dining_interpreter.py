@@ -26,7 +26,7 @@ class InterpreterTests(TestCase):
         payload["csrf_token"] = self.client.get("/token").text
         with patch.dict("os.environ", {"USURPERS_AI_API_KEY": ""}), patch.object(api, "urlopen") as network:
             response = self.client.post("/assistant/interpret", data=payload)
-        self.assertEqual(response.json, {"ok": True, "enabled": False, "plan": None})
+        self.assertEqual(response.json, {"ok": True, "enabled": False, "plan": None, "provider_status":"disabled"})
         network.assert_not_called()
 
     def test_guest_and_staff_cannot_invoke_provider(self):
@@ -85,13 +85,39 @@ class InterpreterTests(TestCase):
                     first = network.call_args_list[0].args[0]
                     self.assertEqual(first.get_header("Authorization"),"Bearer glm-test")
                     self.assertEqual(json.loads(first.data)["model"],"GLM-5.3-Flash")
+                    self.assertEqual(json.loads(first.data)["response_format"],{"type":"json_object"})
+                    self.assertNotIn("enable_thinking",json.loads(first.data))
+                    self.assertGreater(network.call_args_list[0].kwargs["timeout"],4)
                     if should_switch:
                         self.assertEqual(result,{"intent":"booking"})
                         self.assertEqual(api.interpret("book tomorrow","2026-12-11"),result)
                         for call in network.call_args_list[1:]:
                             self.assertEqual(call.args[0].get_header("Authorization"),"Bearer deep-test")
                             self.assertEqual(json.loads(call.args[0].data)["model"],"DeepSeek-V4.1-Flash-1017-Event")
+                            self.assertIs(json.loads(call.args[0].data)["enable_thinking"],False)
                         self.assertEqual(network.call_count,3)
                     else:
                         self.assertIsNone(result)
                         self.assertEqual(network.call_count,1)
+
+    def test_customer_receives_only_fixed_diagnostic_for_upstream_failures(self):
+        from urllib.error import HTTPError, URLError
+        payload = dict(message="table tomorrow", today="2026-12-11", csrf_token=self.client.get("/token").text)
+        def reply(choice):
+            return BytesIO(json.dumps({"choices":[choice]}).encode())
+        cases = [
+            (TimeoutError(), "timeout"),
+            (URLError(TimeoutError()), "timeout"),
+            (URLError("private network details"), "connection"),
+            (HTTPError("https://api.scnet.cn", 401, "private text", {}, BytesIO(b"private-body")), "credentials"),
+            (reply({"finish_reason":"length","message":{"content":""}}), "output_limit"),
+            (reply({"finish_reason":"stop","message":{"content":"not JSON"}}), "invalid_output"),
+            (reply({"finish_reason":"stop","message":{"content":'{"intent":"booking"}'}}), "ok"),
+        ]
+        for upstream, status in cases:
+            with self.subTest(status=status), patch.dict("os.environ",{"USURPERS_SCNET_GLM_KEY":"private-key"},clear=True), patch.dict(api._quota_retry_at,clear=True), patch.object(api,"_has_capacity",return_value=True), patch("restaurant.services.session_service.session_account",return_value={"role":"customer","is_active":True}), patch.object(api,"urlopen",side_effect=[upstream]) as call:
+                response = self.client.post("/assistant/interpret",data=payload)
+                self.assertEqual(response.json["provider_status"],status)
+                self.assertEqual(response.json["plan"],{"intent":"booking"} if status=="ok" else None)
+                self.assertNotIn("private",response.text)
+                self.assertEqual(call.call_count,1)

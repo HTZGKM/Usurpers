@@ -6,10 +6,10 @@ import os
 import re
 import threading
 from time import monotonic
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, g, has_request_context, jsonify, request
 
 from restaurant.forms import ActionForm
 from restaurant.route_utils import require_api_role, validated_data
@@ -104,6 +104,25 @@ _scnet_pairs = (
     ("USURPERS_SCNET_DEEPSEEK_KEY", "DeepSeek-V4.1-Flash-1017-Event"),
 )
 _quota_retry_at = {}
+_provider_timeout = 16
+
+
+def _outcome(status, plan=None):
+    # Only fixed categories leave this process. Provider error bodies may
+    # include request text or credentials and must not be echoed or logged.
+    if has_request_context():
+        g.dining_model_status = status
+    return plan
+
+
+def _http_status(code):
+    return {400: "request_rejected", 401: "credentials", 403: "forbidden",
+            404: "model_or_endpoint_missing", 408: "timeout",
+            429: "rate_limited"}.get(code, "upstream_error")
+
+
+def _transport_status(error):
+    return "timeout" if isinstance(getattr(error, "reason", error), TimeoutError) else "connection"
 
 
 def _scnet_keys():
@@ -112,44 +131,58 @@ def _scnet_keys():
 
 def _scnet_plan(pairs, instructions, user_input):
     schema = json.dumps(_properties, ensure_ascii=False)
+    deadline = monotonic() + _provider_timeout
     for model, key in pairs:
         with _budget_lock:
             if monotonic() < _quota_retry_at.get(model, 0):
                 continue
+        remaining = deadline - monotonic()
+        if remaining <= 0:
+            return _outcome("timeout")
         body = {
-            "model": model, "stream": False, "max_tokens": 320,
+            "model": model, "stream": False, "max_tokens": 1024,
+            "response_format": {"type": "json_object"},
             "messages": [
                 {"role": "system", "content": instructions + " Return exactly one JSON object. Field definitions: " + schema},
                 {"role": "user", "content": user_input},
             ],
         }
+        if model.startswith("DeepSeek-V4"):
+            body["enable_thinking"] = False
         outgoing = Request("https://api.scnet.cn/api/llm/v1/chat/completions", data=json.dumps(body).encode(),
                            headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
         try:
-            with urlopen(outgoing, timeout=4) as response:
+            with urlopen(outgoing, timeout=remaining) as response:
                 reply = json.loads(response.read(32768))["choices"][0]
             if reply.get("finish_reason") != "stop":
-                return None
-            return _validated(json.loads(reply["message"]["content"]))
+                return _outcome("output_limit" if reply.get("finish_reason") == "length" else "incomplete")
+            plan = _validated(json.loads(reply["message"]["content"]))
+            return _outcome("ok" if plan else "invalid_output", plan)
         except HTTPError as error:
             with error:
                 exhausted = error.code == 402 or (error.code == 429 and
                     b"allocated quota exceeded" in error.read(8192).lower())
             if not exhausted:
-                return None
+                return _outcome(_http_status(error.code))
             with _budget_lock:
                 _quota_retry_at[model] = monotonic() + 300
-        except (OSError, ValueError, AttributeError, IndexError, KeyError, TypeError):
-            return None
-    return None
+        except OSError as error:
+            return _outcome(_transport_status(error))
+        except (ValueError, AttributeError, IndexError, KeyError, TypeError):
+            return _outcome("invalid_output")
+    return _outcome("quota")
 
 
 def interpret(message, today):
     pairs = _scnet_keys()
     key = os.environ.get("USURPERS_AI_API_KEY")
     words = dining_words(message)
-    if not (pairs or key) or not words or not _has_capacity():
-        return None
+    if not (pairs or key):
+        return _outcome("disabled")
+    if not words:
+        return _outcome("local_only")
+    if not _has_capacity():
+        return _outcome("busy")
     body = {
         "model": os.environ.get("USURPERS_AI_MODEL") or "gpt-4o-mini",
         "store": False,
@@ -171,17 +204,23 @@ def interpret(message, today):
     outgoing = Request("https://api.openai.com/v1/responses", data=json.dumps(body).encode(),
                        headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
     try:
-        with urlopen(outgoing, timeout=4) as response:
+        with urlopen(outgoing, timeout=_provider_timeout) as response:
             envelope = json.loads(response.read(32768))
         if envelope.get("status") != "completed":
-            return None
+            return _outcome("incomplete")
         for item in envelope.get("output", []):
             for part in item.get("content", []):
                 if part.get("type") == "output_text":
-                    return _validated(json.loads(part["text"]))
-    except (OSError, URLError, ValueError, AttributeError, KeyError, TypeError):
-        return None
-    return None
+                    plan = _validated(json.loads(part["text"]))
+                    return _outcome("ok" if plan else "invalid_output", plan)
+    except HTTPError as error:
+        with error:
+            return _outcome(_http_status(error.code))
+    except OSError as error:
+        return _outcome(_transport_status(error))
+    except (ValueError, AttributeError, KeyError, TypeError):
+        return _outcome("invalid_output")
+    return _outcome("incomplete")
 
 
 @assistant_bp.post("/assistant/interpret")
@@ -199,4 +238,6 @@ def assistant_interpret():
         return jsonify(ok=False), 400
     if not 1 <= len(message) <= 360:
         return jsonify(ok=False), 400
-    return jsonify(ok=True, enabled=bool(_scnet_keys() or os.environ.get("USURPERS_AI_API_KEY")), plan=interpret(message, today))
+    plan = interpret(message, today)
+    return jsonify(ok=True, enabled=bool(_scnet_keys() or os.environ.get("USURPERS_AI_API_KEY")),
+                   plan=plan, provider_status=g.get("dining_model_status"))
