@@ -1,0 +1,75 @@
+#dining-launch, #dining-assistant {
+  --da-gold: #e7be7d;
+  --da-text: #f6ebd7;
+  --da-muted: #c2b59d;
+  --da-rule: #554531;
+  font: 400 1rem/1.45 var(--ember-reading, system-ui), sans-serif;
+}
+#dining-launch {
+  position: relative; flex: none;
+  display: inline-flex; align-items: center; gap: .35rem; height: 44px; min-width: 44px; padding: 0 .65rem;
+  border: 1px solid #785f40; border-radius: 2rem; color: var(--da-text); background: #201a14;
+  box-shadow: 0 4px 18px #0005; cursor: pointer;
+}
+#dining-launch[hidden], #dining-assistant [hidden] { display: none; }
+#dining-assistant {
+  position: fixed; inset: auto max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) auto;
+  margin: 0; padding: 0; width: min(26rem, calc(100vw - 2rem)); max-width: none;
+  height: min(37rem, 78vh); height: min(37rem, 78dvh); max-height: 100%; box-sizing: border-box;
+  color: var(--da-text); background: #15120f; border: 1px solid #766046; border-radius: 20px;
+  box-shadow: 0 14px 64px #0009; overflow: hidden; text-align: left; color-scheme: dark;
+}
+#dining-assistant[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+#dining-assistant[open]:not(:has(.da-log > *)) { height: auto; }
+#dining-assistant::backdrop { background: rgb(10 8 5 / .3); }
+#dining-assistant *, #dining-launch * { box-sizing: border-box; }
+#dining-assistant button { cursor: pointer; font: inherit; margin: 0; }
+#dining-assistant .da-start button, #dining-assistant .da-actions button { padding: .58rem .7rem; }
+#dining-assistant button:disabled { opacity: .55; cursor: wait; }
+#dining-assistant :is(button, input):focus-visible, #dining-launch:focus-visible { outline: 2px solid #f7d999; outline-offset: 2px; }
+.da-head { position: static; display: flex; align-items: center; gap: .8rem; padding: 1rem 1.15rem; background: #201a15; border-bottom: 1px solid var(--da-rule); }
+#dining-assistant .da-head { max-inline-size: none; width: 100%; border-radius: 0; }
+.da-head img { width: 42px; height: 42px; padding: 6px; object-fit: contain; border-radius: 50%; border: 1px solid var(--da-rule); }
+.da-head div > span { color: var(--da-gold); font-size: .67rem; letter-spacing: .15em; text-transform: uppercase; }
+#dining-assistant h2, #dining-assistant h3 { margin: 0; color: var(--da-text); font: 400 1.75rem/1.1 var(--menu-display, Georgia), serif; }
+#dining-assistant h3 { font-size: 1.4rem; }
+#dining-assistant .da-close { margin-left: auto; border: 1px solid var(--da-rule); border-radius: 50%; width: 42px; height: 42px; padding: 0; color: var(--da-text); background: transparent; font-size: 1.5rem; line-height: 1; }
+.da-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 1.1rem; scrollbar-color: #746044 #191510; overflow-wrap: anywhere; }
+.da-start { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: 0 0 1rem; }
+.da-start h3 { grid-column: 1/-1; margin-bottom: .4rem !important; }
+.da-start button, .da-actions button { padding: .58rem .7rem; min-height: 44px; text-align: left; background: #251f18; color: var(--da-text); border: 1px solid var(--da-rule); border-radius: 12px; }
+.da-start button span { float: right; color: var(--da-gold); }
+.da-start [data-da=booking] { background: #382d20; border-color: #947343; }
+.da-log { display: grid; gap: .65rem; }
+.da-log p, .da-log article { margin: 0; padding: .66rem .85rem; color: var(--da-text); background: #242019; border-radius: 3px 13px 13px; }
+.da-log .da-user { justify-self: end; max-width: 90%; color: #f4d9ab; background: #372b1f; border-radius: 13px 3px 13px 13px; }
+.da-log ul { padding: 0; list-style: none; }
+.da-log li { display: flex; justify-content: space-between; gap: 1rem; padding: .38rem 0; border-bottom: 1px dashed var(--da-rule); }
+.da-log li:last-child { border-bottom: 0; }
+.da-log strong { color: var(--da-gold); }
+.da-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.da-actions button:first-child { background: #e5bf81; color: #241b10; border-color: #efd095; }
+.da-compose { display: flex; align-items: center; gap: .6rem; margin: 0; padding: .8rem 1rem; border-top: 1px solid var(--da-rule); }
+#dining-message { flex: 1; min-width: 0; width: auto; height: 45px; padding: .5rem .75rem; border: 1px solid var(--da-rule); border-radius: 12px; background: #100e0c; color: var(--da-text); font: inherit; }
+#dining-message::placeholder { color: var(--da-muted); }
+.da-compose button { width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%; background: var(--da-gold); color: #261b10; }
+#dining-assistant .da-compose button span { color: #261b10; font-size: 1.2rem; }
+.da-sr { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+.da-pending { display: none; margin: .65rem 0; color: var(--da-muted); font-size: .85rem; }
+#dining-assistant[aria-busy=true] .da-pending { display: block; }
+@media (hover:hover) { #dining-launch:hover, #dining-assistant button:hover:enabled { border-color: var(--da-gold); filter: brightness(1.12); } }
+@media (max-width: 1400px) {
+  #dining-launch { padding: 0; justify-content: center; }
+  #dining-launch span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+}
+@media (max-width: 600px) {
+  #dining-assistant { inset: auto .5rem max(.5rem, env(safe-area-inset-bottom), var(--da-keyboard, 0px)) .5rem; width: auto; height: min(36rem, calc(var(--da-height, 100dvh) - 1rem)); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  #dining-assistant[open] { animation: da-open .19s ease-out; }
+  @keyframes da-open { from { opacity: .4; transform: translateY(8px); } }
+}
+@media (max-width: 359px) {
+  .guest-public #app .guest-navigation { gap: 1px; }
+  .guest-public #app .guest-navigation .book { max-width: 59px; white-space: normal; padding-inline: 3px; }
+}

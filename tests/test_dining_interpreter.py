@@ -1,0 +1,97 @@
+import json
+from io import BytesIO
+from unittest import TestCase
+from unittest.mock import patch
+
+from flask import Flask
+from flask_wtf.csrf import generate_csrf
+
+from restaurant.api import dining_assistant as api
+
+
+class InterpreterTests(TestCase):
+    def setUp(self):
+        self.app = Flask(__name__)
+        self.app.config.update(SECRET_KEY="test-restaurant")
+        self.app.register_blueprint(api.assistant_bp)
+        self.app.add_url_rule("/token", view_func=generate_csrf)
+        self.client = self.app.test_client()
+
+    @patch("restaurant.services.session_service.session_account", side_effect=lambda token: {"role":"customer", "is_active":True})
+    def test_free_fallback_and_csrf(self, _account):
+        payload = dict(message="book a table tomorrow", today="2026-12-11")
+        from restaurant.route_utils import FormValidationError
+        self.app.register_error_handler(FormValidationError, lambda exc: (exc.as_dict(), 400))
+        self.assertEqual(self.client.post("/assistant/interpret", data=payload).status_code, 400)
+        payload["csrf_token"] = self.client.get("/token").text
+        with patch.dict("os.environ", {"USURPERS_AI_API_KEY": ""}), patch.object(api, "urlopen") as network:
+            response = self.client.post("/assistant/interpret", data=payload)
+        self.assertEqual(response.json, {"ok": True, "enabled": False, "plan": None})
+        network.assert_not_called()
+
+    def test_guest_and_staff_cannot_invoke_provider(self):
+        payload = dict(message="tomorrow dinner", today="2026-12-11", csrf_token=self.client.get("/token").text)
+        with patch.dict("os.environ", {"USURPERS_AI_API_KEY":"test-key"}), patch.object(api, "interpret") as interpreter:
+            self.assertEqual(self.client.post("/assistant/interpret",data=payload).status_code,401)
+            for role in ("frontdesk","admin","kitchen"):
+                with patch("restaurant.services.session_service.session_account", return_value={"role":role,"is_active":True}):
+                    self.assertEqual(self.client.post("/assistant/interpret",data=payload).status_code,403)
+            interpreter.assert_not_called()
+            with patch("restaurant.services.session_service.session_account", return_value={"role":"customer","is_active":True}):
+                interpreter.return_value = {"intent":"booking"}
+                self.assertEqual(self.client.post("/assistant/interpret",data=payload).json["plan"],{"intent":"booking"})
+            interpreter.assert_called_once_with("tomorrow dinner","2026-12-11")
+
+    def test_projected_request_and_structured_response(self):
+        model = {"intent":"booking", "guests":2, "date":"2026-12-12", "time":"18:30"}
+        envelope = {"status":"completed","output":[{"content":[{"type":"output_text","text":json.dumps(model)}]}]}
+        with patch.dict("os.environ", {"USURPERS_AI_API_KEY": "test-key"}), patch.object(api, "_has_capacity", return_value=True), patch.object(api, "urlopen", return_value=BytesIO(json.dumps(envelope).encode())) as network:
+            self.assertEqual(api.interpret("Book tomorrow for Lydia and two guests", "2026-12-11"),model)
+        outgoing = network.call_args.args[0]
+        data = json.loads(outgoing.data)
+        self.assertEqual(outgoing.full_url, "https://api.openai.com/v1/responses")
+        self.assertNotIn("lydia", data["input"].lower())
+        self.assertIn("two guests", data["input"].lower())
+        self.assertIs(data["store"], False)
+
+    def test_sensitive_messages_and_unknown_fields(self):
+        for text in ("call 12345678901 tomorrow", "my email is personal@example.com"):
+            self.assertEqual(api.dining_words(text), "")
+        self.assertIsNone(api._validated({"intent":"charge"}))
+        self.assertIsNone(api._validated({"intent":"booking","date":"not-a-date"}))
+        self.assertEqual(api._validated({"intent":"meal","budget":-1,"sql":"text"}),{"intent":"meal"})
+
+    def test_timeout_incomplete_result_and_throttling_fall_back(self):
+        with patch.dict("os.environ", {"USURPERS_AI_API_KEY": "test-key"}), patch.object(api, "_has_capacity", return_value=True):
+            with patch.object(api, "urlopen", side_effect=TimeoutError):
+                self.assertIsNone(api.interpret("book a table", "2026-12-11"))
+            with patch.object(api, "urlopen", return_value=BytesIO(b'{"status":"incomplete"}')):
+                self.assertIsNone(api.interpret("book a table", "2026-12-11"))
+        with patch.dict("os.environ", {"USURPERS_AI_API_KEY": "test-key"}), patch.object(api, "_has_capacity", return_value=False), patch.object(api, "urlopen") as network:
+            self.assertIsNone(api.interpret("book a table", "2026-12-11"))
+        network.assert_not_called()
+
+    def test_scnet_switches_only_on_quota_and_cools_down_the_exhausted_model(self):
+        from urllib.error import HTTPError
+        keys = {"USURPERS_SCNET_GLM_KEY":"glm-test", "USURPERS_SCNET_DEEPSEEK_KEY":"deep-test"}
+        def success():
+            return BytesIO(json.dumps({"choices":[{"finish_reason":"stop","message":{"content":'{"intent":"booking"}'}}]}).encode())
+        for code, detail, should_switch in ((402,b"",True),(429,b'{"message":"Allocated Quota Exceeded"}',True),
+                                            (429,b"rate limited",False),(401,b"",False)):
+            with self.subTest(code=code,detail=detail), patch.dict("os.environ",keys,clear=True), patch.dict(api._quota_retry_at,clear=True), patch.object(api,"_has_capacity",return_value=True):
+                failure = HTTPError("https://api.scnet.cn",code,"test",{},BytesIO(detail))
+                with patch.object(api,"urlopen",side_effect=[failure,success(),success()]) as network:
+                    result = api.interpret("book a table","2026-12-11")
+                    first = network.call_args_list[0].args[0]
+                    self.assertEqual(first.get_header("Authorization"),"Bearer glm-test")
+                    self.assertEqual(json.loads(first.data)["model"],"GLM-5.3-Flash")
+                    if should_switch:
+                        self.assertEqual(result,{"intent":"booking"})
+                        self.assertEqual(api.interpret("book tomorrow","2026-12-11"),result)
+                        for call in network.call_args_list[1:]:
+                            self.assertEqual(call.args[0].get_header("Authorization"),"Bearer deep-test")
+                            self.assertEqual(json.loads(call.args[0].data)["model"],"DeepSeek-V4.1-Flash-1017-Event")
+                        self.assertEqual(network.call_count,3)
+                    else:
+                        self.assertIsNone(result)
+                        self.assertEqual(network.call_count,1)

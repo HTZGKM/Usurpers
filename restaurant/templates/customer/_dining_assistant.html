@@ -1,0 +1,22 @@
+<dialog id="dining-assistant" aria-labelledby="dining-heading">
+  <header class="da-head">
+    <img src="{{ url_for('static', filename='images/dining-concierge.svg') }}" alt="" width="40" height="40">
+    <div><span>Double Portion</span><h2 id="dining-heading">Dining assistant</h2></div>
+    <button type="button" class="da-close" aria-label="Close dining assistant">×</button>
+  </header>
+  <div class="da-scroll">
+    <section class="da-start">
+      <h3>What can I help you plan?</h3>
+      <button type="button" data-da="booking">Find a table <span aria-hidden="true">↗</span></button>
+      <button type="button" data-da="meal">Plan a meal <span aria-hidden="true">↗</span></button>
+    </section>
+    <div class="da-log" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions"></div>
+    <p class="da-pending" role="status">Checking your request…</p>
+    <div class="da-actions"></div>
+  </div>
+  <form class="da-compose">
+    <label class="da-sr" for="dining-message">Ask about a table or a meal</label>
+    <input id="dining-message" maxlength="300" autocomplete="off" placeholder="Ask about a table or a meal…">
+    <button type="submit" aria-label="Send message"><span aria-hidden="true">↑</span></button>
+  </form>
+</dialog>

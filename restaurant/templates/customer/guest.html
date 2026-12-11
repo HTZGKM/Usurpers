@@ -74,6 +74,13 @@
   {% if role == 'customer' %}<script defer src="{{ url_for('static', filename='js/guest-calendar.js') }}"></script>{% endif %}
   {% if role == 'customer' %}<script defer src="/static/js/checkout-ui.js"></script>{% endif %}
   <script defer src="{{ url_for('static', filename='js/guest.js') }}"></script>
+  {% if not staff_links %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dining-assistant.css') }}">
+  <script defer src="{{ url_for('static', filename='js/dining-knowledge.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='js/dining-planner.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='js/dining-assistant-bridge.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='js/dining-assistant.js') }}"></script>
+  {% endif %}
 </head>
 <body{% if not staff_links %} class="guest-public"{% elif role == 'frontdesk' %} class="desk-navigation-theme"{% endif %} data-images="{{ url_for('static', filename='images/atelier/') }}">
   {% if role == 'customer' %}
@@ -117,6 +124,7 @@
       {% include role ~ '/_workspace.html' %}
     </template>
   {% else %}
+    {% include 'customer/_dining_assistant.html' %}
     {% include 'customer/_guest_dish.html' %}
     {% if not account %}
       <dialog class="customer-login-prompt" id="customer-login-prompt" aria-labelledby="customer-login-title">

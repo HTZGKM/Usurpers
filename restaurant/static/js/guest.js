@@ -885,23 +885,12 @@ function announceBagAddition(line) {
 function saveDetailToBag() {
   if (!dishSheet.open || dishSheet.querySelector('[data-action="add"]').disabled) return;
   const line = detailLine();
-  const match = state.bag.find((item) =>
-    item.id !== detailLineId && item.key === line.key &&
-    item.note === line.note,
-  );
-  if (match && match.quantity + line.quantity > 99) {
-    dishFeedback("You can keep up to 99 of the same dish with the same note in your bag.");
-    return;
-  }
   const editing = detailLineId !== null;
-  if (match) {
-    match.quantity += line.quantity;
-    if (editing) state.bag = state.bag.filter((item) => item.id !== detailLineId);
-  } else if (editing) {
-    state.bag = state.bag.map((item) => item.id === detailLineId ? line : item);
-  } else {
-    line.id = state.bag.reduce((highest, item) => Math.max(highest, item.id), 0) + 1;
-    state.bag.push(line);
+  try {
+    state.bag = mergeMealLine(state.bag, line, detailLineId);
+  } catch (error) {
+    dishFeedback(error.message);
+    return;
   }
   persist();
   if (!editing) {

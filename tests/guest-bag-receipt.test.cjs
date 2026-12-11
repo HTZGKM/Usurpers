@@ -18,6 +18,7 @@ function menuWithPizza(quantity, editing = false) {
     detailLine: () => ({ ...dish, quantity: 2 }), detailLineId: editing ? 1 : null,
     positionBagNotice() {}, leaveDetail() {}, show() {}, persist() {}, dishFeedback() {}, clearTimeout() {}, setTimeout() {},
   });
+  vm.runInContext(readFileSync(path.join(__dirname, "../restaurant/static/js/guest-meal.js"), "utf8"), context);
   vm.runInContext(saveFunctions, context);
   context.saveDetailToBag();
   return { state, receipt, button, close() {
