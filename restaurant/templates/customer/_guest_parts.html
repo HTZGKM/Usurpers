@@ -31,6 +31,10 @@
     {{ button('Menu', 'Menu', 'nav-shortcut') }}
     {{ button('Your visit', 'Your table', 'nav-shortcut') }}
     {{ button('Book a table', 'Book a table', 'book') }}
+    <button type="button" id="dining-launch" aria-label="Ask Double Portion" title="Ask Double Portion" aria-haspopup="dialog" aria-controls="dining-assistant" aria-expanded="false">
+      <img src="{{ url_for('static', filename='images/dining-concierge.svg') }}" alt="" width="27" height="27">
+      <span>Ask</span>
+    </button>
   {% endif %}
 </header>
 {%- endmacro %}

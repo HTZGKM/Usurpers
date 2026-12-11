@@ -53,6 +53,14 @@ Double Portion 是一个单店餐厅预约与点餐系统。顾客、前台、�
 
 ## 本地启动
 
+### 顾客用餐助手
+
+顾客页顶部导航右侧的 Dining assistant 可以查可订桌、按人数和人民币预算配菜、查询餐厅资料。可用“明天两位，18:30 到店”演示选桌，再在订座页确认。预约成功后输入“两人一共 100 元，想吃披萨”，检查推荐明细并确认加购，最后在 Your visit 提交预点单。已入座顾客使用同一购物袋加菜。顾客和前台通过现有预约、就餐与订单记录查看结果。
+
+餐厅中英文问答维护在 `restaurant/static/js/dining-knowledge.js`。本地模式可直接演示。可选模型解释由 Flask 通过 OpenAI Responses API 提供，在启动环境或托管项目中设置服务端变量 `USURPERS_AI_API_KEY` 和 `USURPERS_AI_MODEL`（默认 `gpt-4o-mini`）。已登录顾客的复杂表述可使用模型识别，查余位、计算价格及业务提交继续使用原有应用逻辑。
+
+超算互联网使用服务端变量 `USURPERS_SCNET_GLM_KEY` 和 `USURPERS_SCNET_DEEPSEEK_KEY`，分别绑定 GLM-5.3-Flash 和 DeepSeek-V4.1-Flash-1017-Event。通过官方 Chat Completions 接口调用。优先使用 GLM；余额不足或明确的套餐额度耗尽时尝试备用模型。耗尽的模型在当前服务进程暂停五分钟，普通限流时返回本地解析。实际可用额度取决于平台账户或活动套餐。
+
 在仓库根目录安装依赖并启动：
 
 ```powershell

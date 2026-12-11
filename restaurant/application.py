@@ -12,6 +12,7 @@ from restaurant.db.database import using_postgres
 from restaurant.services.common import ServiceError
 from restaurant.api.admin.routes import admin_bp
 from restaurant.api.customer.routes import customer_bp
+from restaurant.api.dining_assistant import assistant_bp
 from restaurant.api.frontdesk.routes import frontdesk_bp
 from restaurant.api.kitchen.routes import kitchen_bp
 from restaurant.api.operations import operations_bp
@@ -40,12 +41,13 @@ def create_app() -> Flask:
         ensure_database()
     app.register_blueprint(auth_bp)
     app.register_blueprint(customer_bp)
+    app.register_blueprint(assistant_bp)
     app.register_blueprint(frontdesk_bp)
     app.register_blueprint(kitchen_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(reservation_bp)
     app.register_blueprint(operations_bp)
-    api_blueprints = {bp.name for bp in (customer_bp, frontdesk_bp, kitchen_bp, admin_bp, reservation_bp, operations_bp)}
+    api_blueprints = {bp.name for bp in (customer_bp, assistant_bp, frontdesk_bp, kitchen_bp, admin_bp, reservation_bp, operations_bp)}
 
     @app.after_request
     def protect_rendered_pages(response):

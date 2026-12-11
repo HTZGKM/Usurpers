@@ -32,3 +32,16 @@ function restoreMealBag(savedBag, menu) {
 function mealTotal(lines) {
   return lines.reduce((sum, line) => sum + Math.round(line.unitPrice * 100) * line.quantity, 0) / 100;
 }
+
+function mergeMealLine(bag, line, editingId = null) {
+  const match = bag.find(item => item.id !== editingId && item.key === line.key && item.note === line.note);
+  if (match) {
+    const quantity = match.quantity + line.quantity;
+    if (quantity > 99) throw new Error("You can keep up to 99 of the same dish with the same note in your bag.");
+    return bag.filter(item => item.id !== editingId).map(item => item === match ?
+      { ...item, quantity, unitPrice: line.unitPrice } : item);
+  }
+  if (editingId !== null) return bag.map(item => item.id === editingId ? line : item);
+  const id = bag.reduce((highest, item) => Math.max(highest, item.id), 0) + 1;
+  return [...bag, { ...line, id }];
+}
