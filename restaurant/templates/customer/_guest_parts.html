@@ -16,9 +16,9 @@
 </form>
 {%- endmacro %}
 
-{% macro header(links=none) -%}
+{% macro header(links=none, branded=false) -%}
 <header{% if links %} class="staff-compact-nav" aria-label="Workspace shortcuts"{% else %} class="guest-navigation" aria-label="Restaurant shortcuts"{% endif %}>
-  <button type="button" class="toggle" data-action="navigation" aria-label="Open navigation" aria-haspopup="dialog" aria-controls="nav">{% if links %}☰{% else %}<span class="nav-menu-icon" aria-hidden="true"></span>{% endif %}</button> {# taste-skill-ignore: existing staff menu glyph retained; guest navigation uses CSS strokes. #}
+  <button type="button" class="toggle" data-action="navigation" aria-label="Open navigation" aria-haspopup="dialog" aria-controls="nav">{% if links and not branded %}☰{% else %}<span class="nav-menu-icon" aria-hidden="true"></span>{% endif %}</button>
   {% if links %}
     {{ button('Double Portion', 'workspace:' ~ links[0][1], 'brand') }}
     <div class="staff-shortcuts">
@@ -35,7 +35,7 @@
 </header>
 {%- endmacro %}
 
-{% macro cover(asset, title, alt='') -%}
+{% macro cover(asset, title, alt='', caption='Good food. Warm company.') -%}
 {% set scenes = {
   'place-setting': ('feast', 'Stone-baked pizza and a burger served by candlelight'),
   'account-cover': ('table', 'A candlelit table set with linen and antique brass'),
@@ -48,7 +48,7 @@
   {{ header() }}
   <div class="cover-caption">
     <h1>{{ title }}</h1>
-    <p>Good food. Warm company.</p>
+    <p>{{ caption }}</p>
   </div>
 </div>
 {%- endmacro %}

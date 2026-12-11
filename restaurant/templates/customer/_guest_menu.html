@@ -1,4 +1,4 @@
-{{ cover('place-setting', 'Menu') }}
+{{ cover('place-setting', 'Menu', caption='A burger each. A pizza to share.') }}
 <article class="panel menu-list" aria-label="Food and drink menu">
   <div class="menu-tools">
     <nav class="menu-categories" aria-label="Menu categories">
@@ -24,6 +24,8 @@
         <small class="desc">{{ dish.description }}</small>
       </span>
     </button>
+    {% else %}
+    <p class="desc">No dishes are listed in this category right now.</p>
     {% endfor %}
   </section>
   {% endfor %}

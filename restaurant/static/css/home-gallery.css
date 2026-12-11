@@ -4,7 +4,7 @@
   font-weight: 600;
   font-display: swap;
 }
-.guest-public :is(main.home,main.menu-page,.dish-modal) {
+.guest-public :is(main.home,main.menu-page,main.visit,main.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page,.dish-modal,.customer-login-prompt) {
   --home-title: "Barlow Condensed", "Arial Narrow", sans-serif;
   --home-accent: #ebc788;
   --home-gold: linear-gradient(115deg,#e2b66e,#f7daa3 58%,#e6ba77);
@@ -12,7 +12,7 @@
   --home-pad: clamp(20px, 2.3vw, 42px);
 }
 /* Guest navigation shared by Home, Menu, Your visit and Book a table. */
-.guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation {
+.guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation {
   --nav-inset: 32px;
   --nav-gold: #edcb90;
   gap: 4px;
@@ -24,68 +24,68 @@
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
 }
-.guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation button {
+.guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation button {
   min-height: 44px;
   border-radius: 13px;
   transition: background-color .18s, color .18s, transform .18s, border-color .18s;
 }
-.guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation .toggle { width:44px; min-height:44px; padding:0; border:0; }
-.guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation .nav-menu-icon {
+.guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation .toggle { width:44px; min-height:44px; padding:0; border:0; }
+.guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation .nav-menu-icon {
   width:36px; height:36px; border:0;
   background:center / contain no-repeat url("../favicon.png");
 }
-.guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation .nav-menu-icon::after { content:none; }
-.guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation .brand {
+.guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation .nav-menu-icon::after { content:none; }
+.guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation .brand {
   position:relative;
   font-size:20px;
   padding-inline:4px 14px;
   margin-right:12px;
   color:#fff1da;
 }
-.guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation .brand::after {
+.guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation .brand::after {
   content:""; position:absolute; inset:23% -6px 23% auto;
   width:1px; background:#e9ca913d; pointer-events:none;
 }
-.guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation :is(.nav-shortcut,.book) {
+.guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation :is(.nav-shortcut,.book) {
   font:600 12px/1.25 "Segoe UI",sans-serif;
   letter-spacing:.055em;
 }
-.guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation .nav-shortcut { display:block; padding-inline:12px; color:#f3e9d9; }
-.guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation :is(.nav-shortcut,.toggle,.brand):is(:hover,:focus-visible),
-.guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation .nav-shortcut[aria-current="page"] {
+.guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation .nav-shortcut { display:block; padding-inline:12px; color:#f3e9d9; }
+.guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation :is(.nav-shortcut,.toggle,.brand):is(:hover,:focus-visible),
+.guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation .nav-shortcut[aria-current="page"] {
   color:#ffe0a7; background-color:#ebc7881c; text-decoration:none;
 }
-.guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation .brand[aria-current="page"] { color:var(--nav-gold); }
-.guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation .book {
+.guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation .brand[aria-current="page"] { color:var(--nav-gold); }
+.guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation .book {
   margin-left:6px; padding-inline:16px; min-height:44px;
   border:1px solid #eac78987; color:#f4d7a3; background:#eac7890d;
 }
-.guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation .book:is(:hover,:focus-visible,[aria-current="page"]) {
+.guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation .book:is(:hover,:focus-visible,[aria-current="page"]) {
   border-color:var(--nav-gold); background:var(--nav-gold); color:#211709;
 }
-.guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation button:focus-visible { outline:2px solid #ffdfa7; outline-offset:1px; }
-.guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation button:active { transform:scale(.97); }
+.guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation button:focus-visible { outline:2px solid #ffdfa7; outline-offset:1px; }
+.guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation button:active { transform:scale(.97); }
 /* Size all four headers for the narrowest split panel, including the floor plan border. */
 .guest-public .booking .floor-cover > .guest-navigation {
   inset: calc(var(--nav-inset) - 1px) auto auto calc(var(--nav-inset) - 1px);
 }
 @media (width < 1240px) {
-  .guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation { --nav-inset:16px; padding:5px 6px; gap:1px; border-radius:18px; }
-  .guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation button { border-radius:12px; }
-  .guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation .brand { margin:0; padding-inline:4px 8px; }
-  .guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation .brand::after { content:none; }
-  .guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation .nav-shortcut { padding-inline:7px; }
-  .guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation .book { margin-left:4px; padding-inline:11px; font-size:11px; letter-spacing:.025em; }
+  .guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation { --nav-inset:16px; padding:5px 6px; gap:1px; border-radius:18px; }
+  .guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation button { border-radius:12px; }
+  .guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation .brand { margin:0; padding-inline:4px 8px; }
+  .guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation .brand::after { content:none; }
+  .guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation .nav-shortcut { padding-inline:7px; }
+  .guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation .book { margin-left:4px; padding-inline:11px; font-size:11px; letter-spacing:.025em; }
 }
 @media (width < 1024px) {
-  .guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation { --nav-inset:12px; }
-  .guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation .nav-shortcut { display:none; }
-  .guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation .brand { font-size:19px; }
+  .guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation { --nav-inset:12px; }
+  .guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation .nav-shortcut { display:none; }
+  .guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation .brand { font-size:19px; }
 }
 @media (width < 360px) {
-  .guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation { padding-inline:4px; }
-  .guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation .book { font-size:10px; padding-inline:7px; margin-left:2px; }
-  .guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation .brand { font-size:17px; padding-inline:4px 6px; }
+  .guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation { padding-inline:4px; }
+  .guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation .book { font-size:10px; padding-inline:7px; margin-left:2px; }
+  .guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation .brand { font-size:17px; padding-inline:4px 6px; }
 }
 .guest-public .home .bill-inbox { top:104px; }
 @media (width < 1240px) {
@@ -242,7 +242,7 @@
   .guest-public .home .ember-invitation { font-size:13px; padding-inline:12px 5px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .guest-public .home .ember-home::before, .guest-public .home .ember-home > :is(.ember-scene,.home-friends), .home .home-arrow, .guest-public :is(.home,.menu-page,.visit,.booking) .guest-navigation button, .guest-public .home .ember-invitation { transition:none; }
+  .guest-public .home .ember-home::before, .guest-public .home .ember-home > :is(.ember-scene,.home-friends), .home .home-arrow, .guest-public :is(.home,.menu-page,.visit,.booking,.delivery-page,.journal-page,.journal-archive-page,.account-page) .guest-navigation button, .guest-public .home .ember-invitation { transition:none; }
 }
 
 /* A dedicated pull below the hero keeps the gallery controls unobstructed. */
@@ -360,7 +360,7 @@
 }
 .guest-public .menu-list .row .cost:not(.sold-out),
 .guest-public .dish-modal :is(.dish-preview-price,[data-dish-total]) {
-  color:var(--home-accent); font:600 18px/1.25 "Segoe UI",sans-serif;
+  color:var(--home-accent); font:400 20px/1.25 "Forum",var(--ember-display);
   letter-spacing:0; font-variant-numeric:tabular-nums;
 }
 .guest-public .menu-list .menu-section h2::before,
@@ -382,12 +382,36 @@
 }
 .guest-public dialog.dish-modal { border-radius:20px; border-color:#e5c28a59; }
 .guest-public .dish-modal :is(.close,.stepper) { border-radius:24px; border-color:#eac78963; color:var(--home-accent); }
-.guest-public .dish-modal .stepper button { border-radius:50%; }
+.guest-public dialog.dish-modal .stepper { border-radius:999px; padding:2px; }
+.guest-public dialog.dish-modal .stepper button:not(.close) { border-radius:50%; }
+.guest-public dialog.dish-modal .stepper button:enabled:is(:hover,:active) {
+  background:rgb(234 199 137 / 15%); color:#ffe3ac;
+}
+.guest-public dialog.dish-modal .stepper button:focus-visible { outline-offset:-3px; }
+.guest-public dialog.dish-modal[data-keyboard] {
+  top:calc(var(--dish-visible-top) + 6px); bottom:auto; margin-block:0;
+  max-height:calc(var(--dish-visible-height) - 12px); overscroll-behavior:contain;
+}
+.guest-public dialog.dish-modal[data-keyboard] .dish-order-controls { position:static; }
+@media (pointer:coarse) {
+  .guest-public .dish-modal .dish-note textarea { font-size:16px; }
+}
 .guest-public .dish-modal .dish-note textarea { border-radius:12px; }
 .guest-public .dish-modal .context { color:var(--home-accent); letter-spacing:.14em; }
-.guest-public .menu-list .bag-receipt:not(:empty) {
-  border-radius:16px; padding:13px 18px; border-color:#eac78987;
-  background:linear-gradient(115deg,#261f17,#12100e); color:#fff1da; box-shadow:0 6px 20px #0006;
+.guest-public .menu-page > .bag-receipt {
+  position:fixed; inset:var(--notice-top,12px) auto auto var(--notice-left,12px); z-index:5;
+  box-sizing:border-box; width:max-content; max-width:min(340px,calc(100vw - var(--notice-left,12px) - 12px));
+  pointer-events:none;
+}
+.guest-public .menu-page > .bag-receipt:not(:empty) {
+  display:flex; align-items:center; gap:12px; padding:12px 16px;
+  border:1px solid #b9975b; border-radius:12px; color:#f7e8cc;
+  background:linear-gradient(112deg,#292116,#100e0b); box-shadow:0 6px 18px #0005;
+  font:500 15px/1.4 "Segoe UI",sans-serif;
+}
+.guest-public .menu-page > .bag-receipt:not(:empty)::before {
+  content:""; flex:0 0 14px; height:8px; margin-bottom:4px;
+  border:solid #eac789; border-width:0 0 2px 2px; transform:rotate(-45deg);
 }
 .guest-public .menu-list .row:is(:hover,:focus-visible) .dish-title { color:var(--home-accent); }
 .guest-public :is(.menu-list,.dish-modal) button:focus-visible { outline:2px solid #ffdfa7; outline-offset:2px; }
@@ -398,11 +422,360 @@
 @media (prefers-reduced-motion:no-preference) {
   .guest-public :is(.menu-list,.dish-modal) :is(.choice,.primary,.close) { transition:filter .18s,scale .18s,background-color .18s,border-color .18s; }
   .guest-public :is(.menu-list,.dish-modal) :is(.choice,.primary,.close):enabled:active { scale:.97; }
-  .guest-public .menu-list .bag-receipt:not(:empty) { animation:menu-added .24s ease-out; }
-  @keyframes menu-added { from { opacity:0; transform:translateY(8px); } }
+  .guest-public .menu-page > .bag-receipt:not(:empty) { animation:bag-arrive .2s ease-out, bag-dismiss .22s ease-in 4.38s forwards; }
+  @keyframes bag-arrive { from { opacity:0; transform:translateY(-5px); } }
+  @keyframes bag-dismiss { to { opacity:0; transform:translateY(-4px); } }
 }
 @media (max-width:380px), (min-width:761px) and (max-width:900px) {
   .guest-public .menu-list .menu-categories { gap:3px; }
   .guest-public .menu-list .menu-categories .choice { padding-inline:7px; font-size:11px; }
-  .guest-public .menu-list .row .cost:not(.sold-out) { font-size:16px; }
+
+}
+
+@media (min-width:901px) and (max-width:1150px) {
+  .guest-public main.menu-page { grid-template-columns:minmax(0,45fr) minmax(0,55fr); }
+}
+@media (max-width:900px) {
+  .guest-public main.menu-page { grid-template-columns:minmax(0,1fr); }
+  .guest-public .menu-page > .cover {
+    position:relative; top:0; height:clamp(184px,34svh,350px); min-height:0;
+  }
+  .guest-public .menu-list .row .cost:not(.sold-out),
+  .guest-public .dish-modal :is(.dish-preview-price,[data-dish-total]) { font-size:18px; }
+}
+
+/* Touch press never changes the size or position of a menu row. */
+.guest-public .menu-section button.row { -webkit-tap-highlight-color:transparent; }
+.guest-public .menu-list .menu-section button.row[data-touch-pressed] {
+  transition:none; background-color:rgb(234 199 137 / 16%);
+}
+
+.guest-public dialog.dish-modal button.close {
+  width:44px; height:44px; padding:0; border-radius:14px;
+  background:#191613; color:#f2d49d; border:1px solid #eac78966; font-size:0;
+}
+.guest-public dialog.dish-modal button.close:focus-visible {
+  outline:2px solid #f2d49d; outline-offset:2px;
+}
+
+/* Your visit shares the menu typography. Service and payment badges retain their status colors. */
+.guest-public main.visit .panel {
+  background:#110f0d; color:#f5ead6; border-color:#e5c28a38;
+  font-family:"Segoe UI",sans-serif;
+}
+.guest-public main.visit .cover-caption h1,
+.guest-public main.visit .panel > h2 {
+  font:600 clamp(36px,3.8vw,56px)/1.04 var(--home-title);
+  color:#fff1da; letter-spacing:.005em; text-transform:uppercase;
+}
+.guest-public main.visit .cover-caption h1 { font-size:clamp(56px,7vw,112px); }
+.guest-public main.visit .cover-caption p { font:400 16px/1.55 "Segoe UI",sans-serif; color:#e7ded0; }
+.guest-public main.visit .panel :is(.visit-summary,.visit-sign-in,.history-group:not(.history-group--past)) h3 {
+  font:600 clamp(24px,2.4vw,34px)/1.12 var(--home-title); color:#fff1da;
+}
+.guest-public main.visit .panel :is(.visit-access,.history-record) {
+  background:#1b1712; border-color:#eac78947; border-radius:16px;
+}
+.guest-public main.visit .panel .visit-bill {
+  background:linear-gradient(110deg,#282016,#191510); border-color:#eac7897a;
+}
+.guest-public main.visit .panel :is(.visit-access p,.history-empty,.order-record-meta,.order-line-copy small) {
+  color:#cfc4b3; font-family:"Segoe UI",sans-serif;
+}
+.guest-public main.visit .panel :is(.order-record-total,.order-line-amount b,[data-bag-total],.visit-bill .visit-summary-heading strong) {
+  color:var(--home-accent); font:400 clamp(20px,2vw,28px)/1.2 "Forum",var(--ember-display);
+  font-variant-numeric:tabular-nums;
+}
+.guest-public main.visit .panel .visit-bill .visit-summary-heading strong { font-size:clamp(28px,3vw,38px); }
+.guest-public main.visit .panel :is(.primary,.secondary,.bag-line-button,.order-disclosure-action) {
+  min-height:44px; border-radius:999px; font:600 14px/1.3 "Segoe UI",sans-serif;
+}
+.guest-public main.visit .panel .primary:enabled {
+  background:var(--home-gold); border:1px solid #f5d298; color:#211609; box-shadow:var(--home-relief);
+}
+.guest-public main.visit .panel :is(.secondary,.bag-line-button,.order-disclosure-action):not(.order-destructive) {
+  background:#241e16; border:1px solid #eac78973; color:#f1d49f;
+}
+.guest-public main.visit .panel .history-record > summary:is(:hover,:focus-visible) .order-disclosure-action {
+  background:#372c1e; border-color:var(--home-accent);
+}
+.guest-public main.visit .panel .stepper { border-radius:999px; padding:2px; }
+.guest-public main.visit .panel .stepper button { border-radius:50%; }
+.guest-public main.visit .panel :is(button,summary):focus-visible { outline:2px solid #ffdfa7; outline-offset:2px; }
+@media (hover:hover) {
+  .guest-public main.visit .panel .primary:enabled:hover { filter:brightness(1.07); }
+  .guest-public main.visit .panel :is(.secondary,.bag-line-button,.stepper button):enabled:not(.order-destructive):hover {
+    background:#372c1e; color:#ffe3ac;
+  }
+}
+
+.guest-public .visit .visit-table-sketch {
+  display:block; width:min(85%,390px); height:auto; margin:clamp(24px,5vh,58px) auto 0;
+  opacity:.72; pointer-events:none; user-select:none;
+}
+@media (max-width:760px) {
+  .guest-public .visit .visit-table-sketch { width:min(92%,300px); margin-top:24px; }
+}
+
+.guest-public dialog.customer-login-prompt {
+  box-sizing:border-box; width:min(27rem,calc(100% - 32px)); max-height:calc(100dvh - 32px);
+  overflow:auto; padding:clamp(20px,4vw,30px);
+  border:1px solid #e5c28a59; border-radius:20px;
+  background:linear-gradient(125deg,#231d16,#14110e 76%); box-shadow:0 18px 60px #0007;
+}
+.guest-public dialog.customer-login-prompt::backdrop { background:rgb(8 6 4 / 67%); }
+.guest-public .customer-login-prompt h2 {
+  margin:0; color:#fff1da; font:600 clamp(32px,4vw,42px)/1.05 var(--home-title);
+  text-transform:uppercase; letter-spacing:.01em;
+}
+.guest-public .customer-login-prompt p {
+  margin:12px 0 0; color:#d7cbbb; font:400 16px/1.5 "Segoe UI",sans-serif;
+}
+.guest-public .customer-login-prompt .customer-login-actions { gap:10px; margin-top:24px; align-items:center; }
+.guest-public .customer-login-prompt .customer-login-actions button:not(.close) {
+  min-height:44px; padding:9px 20px; border-radius:999px;
+  font:600 15px/1.3 "Segoe UI",sans-serif;
+}
+.guest-public .customer-login-prompt .primary {
+  background:var(--home-gold); color:#211609; border:1px solid #f5d298; box-shadow:var(--home-relief);
+}
+.guest-public .customer-login-prompt .secondary {
+  background:#211c16; color:#f1d49f; border:1px solid #eac78973;
+}
+.guest-public .customer-login-prompt button:focus-visible { outline:2px solid #ffdfa7; outline-offset:3px; }
+@media (hover:hover) {
+  .guest-public .customer-login-prompt .secondary:hover { background:#372c1e; }
+  .guest-public .customer-login-prompt .primary:hover { filter:brightness(1.07); }
+}
+@media (max-width:420px) {
+  .guest-public .customer-login-prompt .customer-login-actions { display:grid; grid-template-columns:auto 1fr; }
+  .guest-public .customer-login-prompt .customer-login-actions button:not(.close) { width:100%; padding-inline:14px; }
+}
+
+/* Shared account shell and guest authentication forms. */
+.guest-public .account-page .panel {
+  background:linear-gradient(145deg,#1b1712,#100e0c 65%); border-color:#e5c28a38;
+  color:#f5ead6; font-family:"Segoe UI",sans-serif;
+}
+.guest-public .account-page .cover-caption h1,
+.guest-public .account-page .panel > h2 {
+  color:#fff1da; font:600 clamp(40px,4vw,58px)/1.06 var(--home-title); text-transform:uppercase;
+}
+.guest-public .account-page .cover-caption h1 { font-size:clamp(54px,7vw,112px); }
+.guest-public .account-page .panel > .context {
+  color:#e6c48b; font:600 12px/1.4 "Segoe UI",sans-serif; letter-spacing:.17em;
+}
+.guest-public .account-page .panel > h2 {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  margin-block:8px 18px;
+}
+.guest-public .account-page .panel > h2::after {
+  content:""; width:clamp(66px,8vw,116px); aspect-ratio:188/90; flex:none;
+  background:center / contain no-repeat url("../images/home/account-cloche.svg"); opacity:.78;
+}
+.guest-public .account-page .account-modes {
+  display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px;
+  border:1px solid #eac78952; border-radius:999px; background:#110f0d;
+}
+.guest-public .account-page .account-modes .choice {
+  min-height:44px; margin:0; border:1px solid transparent; border-radius:999px;
+  font:600 15px/1.2 "Segoe UI",sans-serif; color:#cfbea4; background:transparent;
+}
+.guest-public .account-page .account-modes .choice[aria-pressed="true"] {
+  background:#34291c; border-color:#eac78973; color:#ffe3ad;
+}
+.guest-public .account-page :is(#guest-login,#guest-register) .field { color:#e9dbc5; font:500 15px/1.45 "Segoe UI",sans-serif; }
+.guest-public .account-page :is(#guest-login,#guest-register) input:not([type=hidden]) {
+  min-height:46px; border-radius:12px; border:1px solid #857357;
+  color:#fff1da; background:#171410; font:400 16px/1.4 "Segoe UI",sans-serif;
+}
+.guest-public .account-page :is(#guest-login,#guest-register) input[aria-invalid=true] { border-color:#efaa99; }
+.guest-public .account-page :is(#guest-login,#guest-register) button.primary {
+  min-height:46px; border-radius:999px; border:1px solid #f5d298;
+  background:var(--home-gold); color:#211609; box-shadow:var(--home-relief); font:600 16px/1.3 "Segoe UI",sans-serif;
+}
+.guest-public .account-page .panel :is(input,button,a):focus-visible { outline:2px solid #ffdfa7; outline-offset:2px; }
+.guest-public .account-page .account-help-link { color:#ebc788; text-underline-offset:4px; }
+@media (max-width:900px) {
+  .guest-public main.account-page { grid-template-columns:minmax(0,1fr); }
+  .guest-public .account-page > .cover { position:relative; top:0; height:clamp(184px,32svh,310px); min-height:0; }
+}
+
+.guest-public main.visit .visit-bag { min-width:0; margin-block:16px; }
+.guest-public main.visit #visit-bag-heading {
+  margin:0; scroll-margin-top:16px; color:#fff1da;
+  font:600 clamp(26px,2.4vw,34px)/1.15 var(--home-title);
+}
+.guest-public main.visit .visit-bag-value { display:flex; align-items:baseline; flex-wrap:wrap; gap:7px; color:#d7cbbb; }
+.guest-public main.visit .visit-bag .visit-summary-heading { flex-wrap:wrap; gap:8px 16px; }
+.guest-public main.visit [data-details] > button + .visit-summary { margin-top:18px; }
+
+.guest-public main.booking .room > h1,
+.guest-public main.booking .panel > h2 {
+  color:#fff1da; font:600 clamp(36px,3.8vw,56px)/1.06 var(--home-title);
+  letter-spacing:.005em; text-transform:uppercase;
+}
+.guest-public main.booking .room > h1 { font-size:clamp(34px,4vw,62px); }
+.guest-public main.booking .panel:has(> .booking-intro) {
+  background:#110f0d; border-color:#e5c28a38;
+}
+.guest-public main.booking .panel:has(> .booking-intro) > h2 { margin-bottom:18px; }
+.guest-public main.booking .booking-intro {
+  margin:0 0 18px; color:#d7cbbb; font:400 16px/1.5 "Segoe UI",sans-serif;
+}
+.guest-public main.booking .panel > [data-action="customer-sign-in"] {
+  min-height:46px; margin:0; padding:10px 20px; border-radius:999px;
+  border:1px solid #f5d298; background:var(--home-gold); color:#211609;
+  box-shadow:var(--home-relief); font:600 15px/1.3 "Segoe UI",sans-serif;
+}
+.guest-public main.booking .panel > [data-action="customer-sign-in"]:focus-visible {
+  outline:2px solid #ffdfa7; outline-offset:3px;
+}
+@media (hover:hover) {
+  .guest-public main.booking .panel > [data-action="customer-sign-in"]:hover { filter:brightness(1.07); }
+}
+
+/* Profile, security and active-visit controls share the public account palette. */
+.guest-public .account-page :is(.account-profile-card,.account-visit,.account-settings) {
+  min-width:0; padding:clamp(16px,2vw,26px); border:1px solid #e5c28a42;
+  border-radius:18px; background:#1b1713; overflow-wrap:anywhere;
+}
+.guest-public .account-page .account-settings :is(input,summary) {
+  box-sizing:border-box; width:100%; min-height:46px; border:1px solid #897758;
+  border-radius:12px; color:#fff1da; background:#14110e; font:inherit;
+}
+.guest-public .account-page .account-settings input { padding:.65rem .85rem; font-size:16px; }
+.guest-public .account-page .account-content :is(.account-settings,.account-visit,.account-profile) button {
+  min-height:44px; padding-inline:18px; border-radius:999px; font-weight:600;
+}
+.guest-public .account-page .account-content :is(.account-settings,.account-visit) button.primary {
+  color:#211609; background:var(--home-gold); border:1px solid #f5d298;
+}
+.guest-public .account-page .account-content :is(.account-settings,.account-profile) button.secondary {
+  color:#efd5a6; background:#2a2219; border:1px solid #88724f;
+}
+.guest-public .account-page .account-settings button:disabled { opacity:.6; }
+.guest-public .account-page :is(.account-profile,.account-settings,.account-visit-heading) > h3 {
+  color:#fff1da; font:600 clamp(24px,2.2vw,32px)/1.12 var(--home-title);
+}
+
+/* Signed-in guest booking form. The floor plan manages its own geometry. */
+.guest-public main.booking .panel:has(#reservation) {
+  background:linear-gradient(145deg,#1b1712,#100e0c 65%); border-color:#e5c28a38; color:#f5ead6;
+}
+.guest-public .booking #reservation > fieldset { border-color:#e5c28a38; }
+.guest-public .booking #reservation > fieldset > legend,
+.guest-public .booking #reservation h3 {
+  color:#fff1da; font:600 clamp(24px,2.2vw,32px)/1.15 var(--home-title);
+}
+.guest-public .booking #reservation :is(.field,.booking-time-group p) { color:#e2d1b6; }
+.guest-public .booking #reservation :is(.booking-date-toggle,#date,#guests) {
+  box-sizing:border-box; width:100%; min-width:0; min-height:46px; margin-top:5px;
+  border:1px solid #897758; border-radius:12px; background-color:#171410; color:#fff1da;
+  font:400 16px/1.4 "Segoe UI",sans-serif; color-scheme:dark;
+}
+.guest-public .booking #reservation .choice {
+  min-height:44px; border:1px solid #88724f; border-radius:999px; background:#211b15; color:#ecd9b9;
+  font-family:"Segoe UI",sans-serif; font-variant-numeric:tabular-nums;
+}
+.guest-public .booking #reservation .choice[aria-pressed=true],
+.guest-public .booking #reservation :is(.primary,[data-action="focus-floor"]):enabled,
+.guest-public .booking .booking-calendar .booking-day[aria-pressed=true] {
+  background:var(--home-gold); color:#211609; border-color:#f5d298; box-shadow:var(--home-relief);
+}
+.guest-public .booking #reservation :is(.booking-table-choice,.booking-review) {
+  background:#211b15; border:1px solid #e5c28a47; border-radius:16px; padding:clamp(16px,2vw,24px);
+}
+.guest-public .booking #reservation .summary { color:#dbccb6; }
+.guest-public .booking #reservation :is(.primary,.secondary) {
+  min-height:44px; padding-inline:18px; border-radius:999px; font-weight:600; text-decoration:none;
+}
+.guest-public .booking #reservation button:disabled { opacity:.55; box-shadow:none; }
+.guest-public .booking .booking-calendar { background:#1c1814; color:#fff1da; border-color:#897758; border-radius:18px; }
+.guest-public .booking .room .legend { color:#f0dfbe; }
+.guest-public .booking :is(#reservation,.booking-calendar) :is(button,select,input):focus-visible {
+  outline:2px solid #ffe1a6; outline-offset:2px;
+}
+@media (hover:hover) {
+  .guest-public .booking #reservation :is(.choice,.booking-date-toggle,#guests,.secondary):enabled:hover { border-color:#ffe1a6; }
+}
+.guest-public .booking #reservation :is([data-load-error],[data-booking-conflict],[data-booking-recovery]) {
+  border-inline-start:3px solid var(--home-accent);
+}
+.guest-public .booking .room .booking-continue {
+  min-height:44px; padding-inline:18px; border:1px solid #ad905c; border-radius:999px;
+  background:#282117; color:#f3d59e; text-decoration:none;
+}
+
+/* Reading surfaces retain serif story titles alongside the shared guest navigation. */
+.guest-public .journal-page .journal-feed, .guest-public main.journal-archive-page {
+  color:#f5ead6; background:linear-gradient(145deg,#1c1712,#100e0c 52%); border:1px solid #e5c28a38; border-radius:18px;
+}
+.guest-public .journal-page .cover-caption h1,.guest-public .journal-archive-page .archive-heading h1 {
+  color:#fff1da; font:600 clamp(52px,7vw,108px)/1 var(--home-title); text-transform:uppercase;
+}
+.guest-public :is(.journal-article,.archive-post) h2 { color:#fff1da; line-height:1.1; text-wrap:balance; }
+.guest-public :is(.journal-article,.archive-post) p { color:#e1d3bd; max-width:65ch; font-size:clamp(16px,1.2vw,18px); line-height:1.75; }
+.guest-public :is(.journal-article,.archive-post) time,.guest-public .archive-month { color:#edcb90; font:600 13px/1.5 "Segoe UI",sans-serif; }
+.guest-public .journal-page .journal-action,.guest-public .journal-archive-page :is(.archive-back,.archive-post summary) {
+  display:inline-flex; align-items:center; gap:10px; box-sizing:border-box; min-height:44px;
+  padding:8px 16px; border:1px solid #9e835c; border-radius:999px;
+  background:#292219; color:#f3d6a3; font:600 15px/1.35 "Segoe UI",sans-serif; text-decoration:none;
+}
+.guest-public .journal-page .journal-archive-entry { align-self:flex-start; margin-bottom:24px; }
+.guest-public .journal-page .journal-feed-footer .journal-action { background:var(--home-gold); color:#211609; }
+.guest-public .journal-archive-page .archive-directory button {
+  display:flex; justify-content:space-between; align-items:center; gap:8px;
+  padding:8px 12px; margin-bottom:5px; border-radius:10px; border:1px solid #786547; background:#201a14; color:#ecdcc1;
+}
+.guest-public .archive-directory button::after { content:"›"; color:#e5bb79; }
+.guest-public .archive-directory button[aria-expanded=true] { border-color:#edcb90; background:#33291d; }
+.guest-public .journal-archive-page .archive-post { padding:clamp(16px,2vw,28px); border:1px solid #e5c28a40; border-radius:16px; background:#1b1713; }
+.guest-public :is(.journal-page,.journal-archive-page) :is(button,a,summary):focus-visible { outline:2px solid #ffe3b0; outline-offset:2px; }
+@media (hover:hover) {
+  .guest-public :is(.journal-page,.journal-archive-page) :is(.journal-action,.archive-back,.archive-directory button,.archive-post summary):hover { border-color:#ffdeb0; }
+}
+@media (max-width:760px) {
+  .guest-public main.journal-page > .cover { height:clamp(190px,32svh,290px); min-height:0; aspect-ratio:auto; }
+}
+
+.menu-pour { position:fixed; inset:0; z-index:20; pointer-events:none; background:#17130e; overflow:hidden; }
+.menu-pour.revealing { background:transparent; }
+.menu-pour-liquid { position:absolute; inset:0; width:100%; height:100%; }
+.menu-pour-sketch {
+  position:absolute; left:50%; top:50%; width:clamp(115px,16vw,185px); color:#563216;
+  filter:drop-shadow(0 2px 0 #ffe6a5); animation:menu-sketch-pop var(--pour-duration) both;
+}
+.menu-pour-sketch svg { width:100%; height:auto; display:block; }
+@keyframes menu-sketch-pop {
+  0%,18% { opacity:0; transform:translate(-50%,-36%) rotate(-13deg) scale(.5); }
+  29% { opacity:1; transform:translate(-50%,-50%) rotate(1deg) scale(1.07); }
+  35%,75% { opacity:1; transform:translate(-50%,-50%) scale(1); }
+  84%,100% { opacity:0; transform:translate(-50%,-61%) rotate(5deg) scale(.92); }
+}
+@media (prefers-reduced-motion:reduce) { .menu-pour { display:none; } }
+
+.guest-public .delivery-page .cover-caption h1 {
+  color:#fff1da; font:600 clamp(52px,7vw,108px)/1 var(--home-title); text-transform:uppercase;
+}
+.guest-public .delivery-page .delivery-panel {
+  padding:clamp(18px,2vw,32px); min-width:0; border:1px solid #e5c28a40; border-radius:18px;
+  background:linear-gradient(140deg,#241c14,#13100e 80%); color:#e4d6c2;
+}
+.guest-public .delivery-grid .delivery-panel h2 {
+  margin:0 0 12px; color:#fff0d7; font:600 clamp(24px,2.4vw,36px)/1.08 var(--home-title); text-align:start;
+}
+.guest-public .delivery-clock { align-items:center; text-align:center; }
+.guest-public .delivery-grid .delivery-clock h2 { color:#ebc788; font:650 12px/1.4 "Segoe UI",sans-serif; letter-spacing:.12em; text-align:center; }
+.guest-public .delivery-clock .delivery-hours-mark { color:#f4d49a; line-height:.95; white-space:nowrap; margin:8px 0 16px; }
+.delivery-hours-mark em { font:italic 400 clamp(78px,7.5vw,140px)/.85 Georgia,serif; letter-spacing:-.08em; }
+.delivery-hours-mark span { font:italic 400 clamp(24px,2.5vw,40px)/1 Georgia,serif; }
+.guest-public .delivery-map iframe { width:100%; box-sizing:border-box; height:clamp(150px,18vh,230px); margin:12px 0 4px; border:1px solid #806b4a; border-radius:12px; background:#252019; }
+.guest-public .delivery-map a { align-self:flex-start; display:inline-flex; align-items:center; min-height:44px; color:#f1cf92; text-underline-offset:4px; }
+.guest-public .delivery-links button { min-height:46px; border-radius:999px; border:1px solid #987e55; }
+.guest-public .delivery-links .primary { background:var(--home-gold); color:#211609; }
+.guest-public .delivery-links .secondary { background:#272017; color:#f4d9a8; }
+.guest-public .delivery-page :is(a,button,iframe):focus-visible { outline:2px solid #ffe0a8; outline-offset:2px; }
+@media (max-width:760px) {
+  .guest-public .delivery-page > .cover { height:clamp(190px,32svh,290px); min-height:0; }
 }

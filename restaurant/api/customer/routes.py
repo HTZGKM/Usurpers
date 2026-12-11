@@ -24,7 +24,7 @@ customer_bp = Blueprint("customer", __name__)
 def require_customer_access():
     if request.endpoint == "customer.menu":
         return None
-    if request.endpoint in ("customer.checkout_inbox", "customer.take_receipt"):
+    if request.endpoint in ("customer.checkout_inbox", "customer.take_receipt", "customer.menu_item_check"):
         return require_api_role("customer")
     if request.endpoint == "customer.pay_visit":
         return require_api_role("customer", "frontdesk")
@@ -38,6 +38,14 @@ def require_customer_access():
 @customer_bp.get("/menu")
 def menu():
     return jsonify({"ok": True, "items": menu_service.get_available_items()})
+
+
+@customer_bp.get("/menu/<int:dish_id>/check")
+def menu_item_check(dish_id):
+    item = menu_service.available_price(dish_id)
+    response = jsonify(ok=True, username=g.account["username"], price=item)
+    response.cache_control.no_store = True
+    return response
 
 
 @customer_bp.post("/bookings")

@@ -81,6 +81,19 @@ class AccountRecoveryTests(RestaurantTestCase):
         with get_connection() as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM bookings").fetchone()[0],before)
 
+    def test_reset_page_checks_link_before_requesting_a_new_password(self):
+        self.bind_email()
+        recovery.request_password_reset(self.phone, "test-source")
+        token = self.mail[-1][2]
+        for _ in range(2):
+            response = self.client.get("/auth/reset-password", query_string={"token": token})
+            self.assertIn(b'name="password_confirmation"', response.data)
+        self.clock.return_value += recovery.RESET_SECONDS
+        for invalid in (token, "", "bad"):
+            response = self.client.get("/auth/reset-password", query_string={"token": invalid})
+            self.assertIn(b"Request a new reset link", response.data)
+            self.assertNotIn(b'name="password_confirmation"', response.data)
+
     def test_token_expiry_and_superseded_email_reset(self):
         self.bind_email()
         recovery.request_password_reset(self.phone,"source")

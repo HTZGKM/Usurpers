@@ -18,6 +18,12 @@ def get_available_items():
         return [dict(r) for r in db.execute("SELECT * FROM dishes WHERE is_available=1 AND is_archived=0 ORDER BY dish_id")]
 
 
+def available_price(dish_id):
+    with get_connection() as db:
+        row = db.execute("SELECT price FROM dishes WHERE dish_id=? AND is_available=1 AND is_archived=0", (dish_id,)).fetchone()
+        return str(row["price"]) if row else None
+
+
 def get_all_items():
     with get_connection() as db: return [dict(r) for r in db.execute("SELECT * FROM dishes ORDER BY dish_id")]
 

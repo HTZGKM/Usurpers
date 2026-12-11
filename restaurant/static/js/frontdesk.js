@@ -25,6 +25,8 @@ function mountFrontdeskWorkspace(workspace, navigate, reservationFlow) {
   const workspaceNotice = find("[data-desk-live-notice]");
   const syncNotice = find("[data-desk-sync]");
   let view = "reservations";
+  let sectionVersion = 0;
+  let checkoutDialog;
   let bookingId;
   let tableId;
   let visitId;
@@ -320,13 +322,33 @@ function mountFrontdeskWorkspace(workspace, navigate, reservationFlow) {
 
   function renderBilling(orders) {
     const list = find("[data-desk-billing-list]");
-    const opened = new Set([...list.querySelectorAll("[data-billing-order][open]")].map(row => row.dataset.billingOrder));
-    list.innerHTML = orders.map(row =>
-      '<details class="desk-service-order" data-billing-order="' + row.order_id + '"' +
-      (opened.has(String(row.order_id)) ? ' open' : '') + '><summary>Order #' +
-      row.order_id + ' · ' + esc(tableLabel(row.table_id) || "No table") + ' · ' +
-      (row.payment_status === "paid" ? "Paid" : "Unpaid") + '</summary><div data-billing-detail></div></details>'
-    ).join("") || "<p>No orders found.</p>";
+    if (!orders.length) {
+      list.textContent = "No orders found.";
+      return;
+    }
+    const records = new Map([...list.querySelectorAll("[data-billing-order]")].map(node => [node.dataset.billingOrder, node]));
+    if (!records.size) list.replaceChildren();
+    orders.forEach((row, index) => {
+      const id = String(row.order_id);
+      let record = records.get(id);
+      records.delete(id);
+      if (!record) {
+        record = document.createElement("details");
+        record.className = "desk-service-order";
+        record.dataset.billingOrder = id;
+        record.innerHTML = '<summary></summary><div data-billing-detail></div>';
+      }
+      if (record !== list.children[index]) list.insertBefore(record, list.children[index] || null);
+      const signature = JSON.stringify(row);
+      if (record.dataset.snapshot !== signature) {
+        record.dataset.snapshot = signature;
+        record.querySelector("summary").textContent = "Order #" + id + " · " + (tableLabel(row.table_id) || "No table") +
+          " · " + (row.status === "cancelled" ? "Cancelled" : row.payment_status === "paid" ? "Paid" : "Unpaid");
+        delete record.dataset.loaded;
+      }
+      if (record.open) loadBillingDetail(record);
+    });
+    records.forEach(record => record.remove());
   }
 
   function celebratePayment() {
@@ -349,9 +371,11 @@ function mountFrontdeskWorkspace(workspace, navigate, reservationFlow) {
   }
 
   async function choosePayment(bill) {
+    const origin = sectionVersion;
     const base = "/visits/" + bill.visit_id;
     const box = document.createElement("dialog");
     box.className = "desk-checkout";
+    checkoutDialog = box;
     box.setAttribute("aria-labelledby", "desk-checkout-heading");
     const amount = "¥" + bill.total_cents / 100;
     box.innerHTML = '<form method="dialog"><h2 id="desk-checkout-heading">Table ' +
@@ -386,11 +410,13 @@ function mountFrontdeskWorkspace(workspace, navigate, reservationFlow) {
         box.showModal();
       });
       let value = await choice();
+      if (origin !== sectionVersion) return;
       if (value === "counter") {
         box.querySelector("form").innerHTML = '<h2 id="desk-checkout-heading">Cash or card received?</h2><p>Table ' +
           esc(tableLabel(bill.table_id)) + ' · ' + amount + ' · ' + bill.order_ids.map(id => "#" + id).join(", ") +
           '</p><button value="received">Confirm ' + amount + ' received</button><button value="cancel" autofocus>Cancel</button>';
         value = await choice();
+        if (origin !== sectionVersion) return;
       }
       if (value === "changed") return "This bill was settled or changed. Check the updated balance before collecting payment.";
       if (value === "web") {
@@ -399,10 +425,12 @@ function mountFrontdeskWorkspace(workspace, navigate, reservationFlow) {
       }
       if (value !== "received") return;
       const {payment} = await restaurantRequest(base + "/pay", fields);
-      if (!payment.already_paid) celebratePayment();
+      if (payment.already_paid) return "This bill has already been paid.";
+      celebratePayment();
       return "Payment complete · Table " + tableLabel(bill.table_id) + " · " + amount + " received.";
     } finally {
       clearInterval(watch);
+      checkoutDialog = null;
       box.remove();
     }
   }
@@ -430,11 +458,12 @@ function mountFrontdeskWorkspace(workspace, navigate, reservationFlow) {
     draft = [];
     serviceForm.reset();
     serviceOrders = [];
+    renderCloseControls(null);
     find("[data-service-orders]").textContent = "Loading orders…";
     find("[data-confirm-desk-close]").hidden = true;
   }
 
-  const canPoll = () => !pending && !document.hidden && view !== "billing" && !document.querySelector("dialog[open]");
+  const canPoll = () => !pending && !document.hidden && !document.querySelector("dialog[open]");
 
   async function refresh(background = false) {
     const current = ++revision;
@@ -550,12 +579,16 @@ function mountFrontdeskWorkspace(workspace, navigate, reservationFlow) {
       const { orders } = await restaurantRequest("/frontdesk/orders");
       if (current === revision) renderBilling(orders);
     }
-    if (current === revision) syncNotice.textContent = view === "billing" ? "" : "Auto-updates on";
+    if (current === revision) syncNotice.textContent = "Auto-updates on";
   }
 
   async function update(work) {
     if (pending) return;
     pending = true;
+    if (view === "service") {
+      find("[data-close-desk-visit]").disabled = true;
+      find("[data-release-desk-table]").disabled = true;
+    }
     find("[data-pay-table]").disabled = true;
     workspace.setAttribute("aria-busy", "true");
     ++revision;
@@ -808,8 +841,10 @@ function mountFrontdeskWorkspace(workspace, navigate, reservationFlow) {
       return;
     }
     if (button.matches("[data-pay-table]") || data.payVisit) return update(async () => {
+      const origin = sectionVersion;
       const id = data.payVisit || visitId;
       const {bill} = await restaurantRequest("/visits/" + id + "/bill");
+      if (sectionVersion !== origin || !button.isConnected) return;
       if (!bill.can_pay) return bill.blocked_reason;
       return choosePayment(bill);
     });
@@ -988,21 +1023,30 @@ function mountFrontdeskWorkspace(workspace, navigate, reservationFlow) {
     });
   });
 
-  workspace.addEventListener("toggle", async (event) => {
-    const record = event.target;
+  async function loadBillingDetail(record) {
     if (!record.matches("[data-billing-order][open]") || record.dataset.loaded) return;
     const detail = record.querySelector("[data-billing-detail]");
+    const snapshot = record.dataset.snapshot;
+    if (record.dataset.loading === snapshot) return;
+    record.dataset.loading = snapshot;
+    if (detail.contains(document.activeElement)) record.querySelector("summary").focus({preventScroll:true});
     detail.textContent = "Loading order…";
     try {
       const { order } = await restaurantRequest("/frontdesk/orders/" + record.dataset.billingOrder);
+      if (!record.isConnected || record.dataset.snapshot !== snapshot) return;
       detail.innerHTML = '<p>Total · ¥' + esc(order.total_amount) + '</p><ul class="desk-service-list">' + order.items
         .filter(item => item.status !== "cancelled").map(item => '<li>' + item.quantity + ' × ' + esc(item.dish_name) + '</li>').join("") + '</ul>' +
         restaurantCancelledItems(order.items) + (order.visit_id && order.status !== "cancelled" && order.payment_status === "unpaid"
           ? deskButton("Review table payment", 'data-pay-visit="' + order.visit_id + '"') : '');
       record.dataset.loaded = "true";
     } catch (error) {
-      detail.textContent = error.message;
+      if (record.dataset.snapshot === snapshot) detail.textContent = error.message;
+    } finally {
+      if (record.dataset.loading === snapshot) delete record.dataset.loading;
     }
+  }
+  workspace.addEventListener("toggle", event => {
+    if (event.target.matches("[data-billing-order][open]")) loadBillingDetail(event.target);
   }, true);
 
   for (const field of [dateFilter, slotFilter]) field.addEventListener("change", () => {
@@ -1030,7 +1074,11 @@ function mountFrontdeskWorkspace(workspace, navigate, reservationFlow) {
   document.addEventListener("visibilitychange", poll);
 
   return (section, focus) => {
-    if (view !== section) workspaceNotice.textContent = "";
+    if (view !== section) {
+      ++sectionVersion;
+      if (checkoutDialog?.open) checkoutDialog.close("cancel");
+      workspaceNotice.textContent = "";
+    }
     view = section;
     if (view !== "service") {
       focusReadyOrder = false;

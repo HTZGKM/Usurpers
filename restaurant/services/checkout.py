@@ -47,7 +47,7 @@ def _quote(db, visit):
     elif not lines:
         reason = "No outstanding balance."
     elif any(r["status"] != "served" or r["supply_issue"] is not None for r in lines):
-        reason = "Serve every dish and resolve all substitutions before payment."
+        reason = "You can pay once all dishes have been served and any substitutions are confirmed."
     return snapshot, active, reason, len(rows) > len(lines)
 
 

@@ -1706,43 +1706,6 @@ main.booking {
 .dish-modal .dish-options[hidden] {
   display: none;
 }
-.dish-configuration fieldset {
-  min-width: 0;
-  margin: 0 0 12px;
-  padding: 0;
-  border: 0;
-}
-.dish-configuration legend {
-  margin-bottom: 6px;
-  color: #e9e2cf;
-}
-.dish-choices {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr));
-  gap: 6px;
-}
-.dish-choice {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 44px;
-  padding: 6px 9px;
-  border: 1px solid #45423b;
-  border-radius: 6px;
-  cursor: pointer;
-}
-.dish-choice input {
-  flex: none;
-  accent-color: #d4bc87;
-}
-.dish-choice:has(input:checked) {
-  border-color: #a59473;
-  background: #211c15;
-}
-.dish-choice small {
-  color: #c8b996;
-  white-space: nowrap;
-}
 .dish-note textarea {
   display: block;
   width: 100%;
@@ -2535,13 +2498,6 @@ main.menu-page {
 .visit-check-in h4 { margin: 0 0 6px; font-weight: 650; }
 .visit-check-in p:last-child { margin-bottom: 0; }
 .visit-update-note { color: var(--ember-muted, #b9b6a8); font-size: 0.875rem; }
-.visit-waitlist-form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
-.visit-summary .visit-waitlist-form { margin-bottom: 0; }
-.visit-waitlist-form .field { margin: 0; }
-@media (max-width: 520px) {
-  .visit-waitlist-form { grid-template-columns: minmax(0, 1fr); }
-  .visit-waitlist-form .primary { justify-self: start; }
-}
 .visit-access .primary {
   width: auto;
   margin: 0;

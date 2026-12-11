@@ -54,6 +54,7 @@ def create_app() -> Flask:
                 "default-src 'self'; script-src 'self'; connect-src 'self'; "
                 "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
                 "font-src 'self' https://fonts.gstatic.com https://cdn.fontshare.com; img-src 'self' data:; "
+                "frame-src 'self' https://www.openstreetmap.org/export/embed.html; "
                 "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
             )
             response.headers["X-Content-Type-Options"] = "nosniff"

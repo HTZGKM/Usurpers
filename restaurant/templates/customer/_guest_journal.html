@@ -15,8 +15,9 @@
 {% endmacro %}
 
 <template id="view-journal">
-  {{ cover('journal-cover', 'Journal', 'Two cooks reviewing their kitchen notes at the pass') }}
+  {{ cover('journal-cover', 'Journal', caption='Notes from our kitchen.') }}
   <section class="panel journal-feed" aria-label="Recent journal posts">
+    <a class="journal-action journal-archive-entry" href="#Journal/archive">Journal archive {{ action_arrow() }}</a>
     {% for story in stories %}
     <article class="journal-article" aria-labelledby="journal-{{ story.slug }}">
       <div class="journal-article-heading">

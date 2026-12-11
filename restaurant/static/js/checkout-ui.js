@@ -1,15 +1,18 @@
 // Receipt state belongs to the signed-in account. Never persist bills in browser storage.
 const tableCheckout = (() => {
-  let printer, loading = false, version = 0, inbox = [], polling = false;
+  let printer, opening = null, navigation = 0, version = 0, inbox = [], polling = false;
   const quote = bill => ({order_ids: bill.order_ids.join(","), total_cents: bill.total_cents});
   const path = id => "/visits/" + id;
 
   async function open(bill) {
-    if (printer || loading) return;
-    loading = true;
+    const origin = route();
+    const currentNavigation = navigation;
+    if (printer || opening === currentNavigation) return;
+    opening = currentNavigation;
     try {
       const {openPrinter} = await import("./printer/main.js");
       const current = await restaurantRequest("/checkout/inbox");
+      if (currentNavigation !== navigation || origin !== route()) return;
       if (current.owner !== customer.username) return location.reload();
       const latest = current.bills.find(row => row.bill_id === bill.bill_id);
       if (!latest) throw new Error("This receipt has already been taken.");
@@ -34,14 +37,16 @@ const tableCheckout = (() => {
           if (route() === "Your table") refreshCustomer();
         },
       });
-    } finally { loading = false; }
+    } finally { if (opening === currentNavigation) opening = null; }
   }
 
   async function start(id, bill) {
+    const origin = route();
+    const currentNavigation = navigation;
     const result = await restaurantRequest(path(id) + "/checkout", {
       order_ids: bill.orderIds.join(","), total_cents: bill.totalCents, idempotency_key: crypto.randomUUID(),
     });
-    await open(result.bill);
+    if (currentNavigation === navigation && origin === route()) await open(result.bill);
   }
 
   function render() {
@@ -102,6 +107,7 @@ const tableCheckout = (() => {
   }
 
   function listen() {
+    window.addEventListener("hashchange", () => { navigation++; });
     setInterval(async () => {
       if (polling) return;
       polling = true;
