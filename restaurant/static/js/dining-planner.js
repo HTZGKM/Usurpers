@@ -85,7 +85,7 @@
       (result.intent === "meal" && (!result.budget || !result.guests) && !result.answer && result.preference !== "restricted");
     if (!needsInterpretation || context.signedIn !== true || !providerAvailable || typeof restaurantRequest !== "function") return result;
     try {
-      const {plan,enabled} = await restaurantRequest("/assistant/interpret", {message:input, today}, "POST", AbortSignal.timeout(9500));
+      const {plan,enabled} = await restaurantRequest("/assistant/interpret", {message:input, today}, "POST", AbortSignal.timeout(21000));
       if (enabled === false) providerAvailable = false;
       if (!plan || (result.intent !== "help" && plan.intent !== result.intent)) return result;
       if (plan.intent === "info" && Object.hasOwn(topics,plan.topic)) return {intent:"info",answer:topics[plan.topic][zh ? "zh" : "en"]};
