@@ -1,13 +1,14 @@
 """Optional, read-only interpretation of a dining request using the Responses API."""
 from collections import deque
 from datetime import date, time
+from http.client import HTTPSConnection, HTTPException
 import json
 import os
 import re
 import threading
 from time import monotonic
 from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+from urllib.request import HTTPSHandler, HTTPRedirectHandler, Request, build_opener, urlopen
 
 from flask import Blueprint, g, has_request_context, jsonify, request
 
@@ -129,16 +130,56 @@ def _scnet_keys():
     return [(model, os.environ[name]) for name, model in _scnet_pairs if os.environ.get(name)]
 
 
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _scnet_open(outgoing, *, timeout, attempt):
+    deadline = monotonic() + timeout
+    attempt["stage"] = "connect"
+
+    def time_left():
+        left = deadline - monotonic()
+        if left <= 0:
+            raise TimeoutError()
+        return left
+
+    class TimedConnection(HTTPSConnection):
+        def connect(self):
+            super().connect()
+            attempt["stage"] = "send"
+            self.sock.settimeout(time_left())
+
+        def getresponse(self):
+            attempt["stage"] = "response_headers"
+            sock = self.sock
+            sock.settimeout(time_left())
+            response = super().getresponse()
+            if sock.fileno() >= 0:
+                sock.settimeout(time_left())
+            return response
+
+    class Handler(HTTPSHandler):
+        def https_open(self, req):
+            return self.do_open(TimedConnection, req)
+
+    return build_opener(Handler(), _NoRedirect()).open(outgoing, timeout=min(7, timeout))
+
+
 def _scnet_plan(pairs, instructions, user_input):
     schema = json.dumps(_properties, ensure_ascii=False)
-    deadline = monotonic() + _provider_timeout
-    for model, key in pairs:
-        with _budget_lock:
-            if monotonic() < _quota_retry_at.get(model, 0):
-                continue
-        remaining = deadline - monotonic()
-        if remaining <= 0:
-            return _outcome("timeout")
+    with _budget_lock:
+        available = [(model, key) for model, key in pairs if monotonic() >= _quota_retry_at.get(model, 0)]
+    attempts = []
+    if has_request_context():
+        g.dining_model_attempts = attempts
+    status = "quota"
+    for index, (model, key) in enumerate(available):
+        timeout = 12 if index == 0 and len(available) > 1 else 22
+        attempt = {"model": model, "stage": "connect"}
+        attempts.append(attempt)
+        started = monotonic()
         body = {
             "model": model, "stream": False, "max_tokens": 1024,
             "response_format": {"type": "json_object"},
@@ -152,25 +193,36 @@ def _scnet_plan(pairs, instructions, user_input):
         outgoing = Request("https://api.scnet.cn/api/llm/v1/chat/completions", data=json.dumps(body).encode(),
                            headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
         try:
-            with urlopen(outgoing, timeout=remaining) as response:
+            with _scnet_open(outgoing, timeout=timeout, attempt=attempt) as response:
+                attempt["stage"] = "response_body"
                 reply = json.loads(response.read(32768))["choices"][0]
+            attempt["stage"] = "decode"
             if reply.get("finish_reason") != "stop":
-                return _outcome("output_limit" if reply.get("finish_reason") == "length" else "incomplete")
+                status = "output_limit" if reply.get("finish_reason") == "length" else "incomplete"
+                return _outcome(status)
             plan = _validated(json.loads(reply["message"]["content"]))
-            return _outcome("ok" if plan else "invalid_output", plan)
+            status = "ok" if plan else "invalid_output"
+            return _outcome(status, plan)
         except HTTPError as error:
+            attempt["stage"] = "http"
+            attempt["http_status"] = error.code
             with error:
                 exhausted = error.code == 402 or (error.code == 429 and
                     b"allocated quota exceeded" in error.read(8192).lower())
-            if not exhausted:
-                return _outcome(_http_status(error.code))
-            with _budget_lock:
-                _quota_retry_at[model] = monotonic() + 300
-        except OSError as error:
-            return _outcome(_transport_status(error))
+            status = "quota" if exhausted else _http_status(error.code)
+            if exhausted:
+                with _budget_lock:
+                    _quota_retry_at[model] = monotonic() + 300
+            elif error.code != 408 and not 500 <= error.code < 600:
+                return _outcome(status)
+        except (OSError, HTTPException) as error:
+            status = _transport_status(error)
         except (ValueError, AttributeError, IndexError, KeyError, TypeError):
-            return _outcome("invalid_output")
-    return _outcome("quota")
+            status = "invalid_output"
+            return _outcome(status)
+        finally:
+            attempt.update(status=status, elapsed_ms=round((monotonic()-started)*1000))
+    return _outcome(status)
 
 
 def interpret(message, today):
@@ -239,5 +291,8 @@ def assistant_interpret():
     if not 1 <= len(message) <= 360:
         return jsonify(ok=False), 400
     plan = interpret(message, today)
-    return jsonify(ok=True, enabled=bool(_scnet_keys() or os.environ.get("USURPERS_AI_API_KEY")),
-                   plan=plan, provider_status=g.get("dining_model_status"))
+    response = dict(ok=True, enabled=bool(_scnet_keys() or os.environ.get("USURPERS_AI_API_KEY")),
+                    plan=plan, provider_status=g.get("dining_model_status"))
+    if g.get("dining_model_attempts"):
+        response["provider_attempts"] = g.dining_model_attempts
+    return jsonify(response)
