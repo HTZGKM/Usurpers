@@ -119,3 +119,35 @@ test('arrival-time buttons group lunch and dinner and stay in place during table
   assert.equal(dinner.hidden, false);
   assert.doesNotMatch(dinner.grid.innerHTML, /17:00/);
 });
+
+test('a late availability poll cannot clear a newer party size or replace its tables', async () => {
+  const pending = [];
+  let renders = 0;
+  const context = vm.createContext({
+    state: { draft: { date: '2048-02-20', time:'1', guests: 2 } },
+    reservationFlow: false, editingBooking: null,
+    restaurantQuery: (_, fields) => String(fields.party_size),
+    restaurantRequest: () => new Promise(resolve => pending.push(resolve)),
+    app: { querySelector: () => true }, syncDraft: () => renders++,
+  });
+  vm.runInContext(take(guest, 'let lastAvailability =', 'let customerPending =') +
+    take(guest, 'function syncAvailability(', 'function prettyDate('), context);
+  const initial = context.syncAvailability();
+  pending.shift()({tables:[{table_id:1}]});
+  await initial;
+  const oldPoll = context.syncAvailability(true, true);
+  assert.equal(vm.runInContext('availabilityReady()', context), true);
+  context.state.draft.guests = 6;
+  const next = context.syncAvailability();
+  assert.equal(vm.runInContext('availabilityReady()', context), false);
+  const [oldResponse, newestResponse] = pending.splice(0);
+  newestResponse({tables:[{table_id:5}]});
+  await next;
+  oldResponse({tables:[]});
+  await oldPoll;
+  assert.deepEqual(Array.from(vm.runInContext('lastAvailability.tables', context)), [5]);
+  const unchanged = context.syncAvailability(true, true);
+  pending.shift()({tables:[{table_id:5}]});
+  await unchanged;
+  assert.equal(renders, 2);
+});

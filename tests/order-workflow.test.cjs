@@ -104,7 +104,7 @@ test('open orders refresh when kitchen progress changes and defer updates while 
   const body = { renderedOrder:{ order_id:42, version:1, items:[] } };
   const context = vm.createContext({
     route:() => 'Your table', document:{ hidden:false, querySelector:() => dialogOpen },
-    customerPending:false, customerSyncError:'', customerRefreshVersion:0, customerVisit:null,
+    customerPending:false, customerLoaded:true, customerSyncError:'', customerRefreshVersion:0, customerVisit:null,
     customerQueue:null, customerBill:null, reservationFlow:false, reservationBase:'/bookings',
     state:{ bookingHistory:[], orderHistory:[previous] }, bookingRecord:row => row, activeReservation:() => false,
     app:{ querySelectorAll:() => [{ dataset:{ orderRecord:'42' }, querySelector:() => body }] },
@@ -173,4 +173,27 @@ test('operations refresh propagates busy errors instead of displaying stale succ
   const context = vm.createContext({restaurantRequest:async () => { throw Object.assign(new Error('busy'),{code:'DATABASE_BUSY'}); }});
   vm.runInContext(section(api,'async function restaurantRefreshOperations(', 'const pendingRestaurantSubmissions'),context);
   await assert.rejects(context.restaurantRefreshOperations(), error => error.code === 'DATABASE_BUSY');
+});
+
+test('an empty visit recovers on the next poll after the initial order read fails', async () => {
+  let offline = true, renders = 0;
+  const ctx = vm.createContext({
+    route:()=> 'Your table', customerPage:()=>true, document:{hidden:false,querySelector:()=>null},
+    reservationFlow:false, reservationBase:'/bookings', customerLoaded:false, customerPending:false,
+    customerSyncError:'', customerFeedback:'', customerRefreshVersion:0, customerVisit:null, customerQueue:null, customerBill:null,
+    state:{bookingHistory:[],orderHistory:[]}, editingBooking:null, show(){}, visitView(){ renders++; },
+    app:{querySelectorAll:()=>[]}, restaurantSeating:async()=>[], bookingRecord:x=>x, activeReservation:()=>false,
+    restaurantRequest:async url=>{
+      if(url==='/orders' && offline) throw new Error('Connection interrupted.');
+      return {bookings:[],orders:[],queue:null};
+    },
+  });
+  vm.runInContext(section(script('guest.js'), 'const visitUpdatesAllowed =', 'async function runCustomer('), ctx);
+  await ctx.refreshCustomer();
+  assert.match(ctx.customerSyncError,/interrupted/);
+  offline=false;
+  await ctx.refreshCustomer({background:true});
+  assert.equal(ctx.customerLoaded,true);
+  assert.equal(ctx.customerSyncError,'');
+  assert.equal(renders,1);
 });

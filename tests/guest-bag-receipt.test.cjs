@@ -11,12 +11,12 @@ const dish = { key: 'pizza', name: 'Margherita', note: '', options: [] };
 function menuWithPizza(quantity, editing = false) {
   const state = { bag: [{ ...dish, id: 1, quantity }] };
   const receipt = { textContent: '', isConnected: true };
-  const button = { disabled: false };
+  const button = { disabled: false, dataset: {} };
   const dialog = Object.assign(new EventTarget(), { open: true, querySelector: () => button });
   const context = vm.createContext({
     state, dishSheet: dialog, app: { querySelector: () => receipt },
     detailLine: () => ({ ...dish, quantity: 2 }), detailLineId: editing ? 1 : null,
-    leaveDetail() {}, show() {}, persist() {}, dishFeedback() {}, clearTimeout() {}, setTimeout() {},
+    positionBagNotice() {}, leaveDetail() {}, show() {}, persist() {}, dishFeedback() {}, clearTimeout() {}, setTimeout() {},
   });
   vm.runInContext(saveFunctions, context);
   context.saveDetailToBag();

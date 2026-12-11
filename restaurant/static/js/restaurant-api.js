@@ -1,11 +1,11 @@
 const restaurantCsrf = document.querySelector('meta[name="restaurant-csrf"]').content;
 
-async function restaurantRequest(path, fields, method = fields === undefined ? "GET" : "POST") {
+async function restaurantRequest(path, fields, method = fields === undefined ? "GET" : "POST", signal) {
   const form = fields === undefined ? undefined : new URLSearchParams({
     ...fields, csrf_token: restaurantCsrf,
   });
   const response = await fetch(path, {
-    method,
+    method, signal,
     body: form,
     headers: { Accept: "application/json" },
     cache: "no-store",

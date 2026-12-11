@@ -15,7 +15,7 @@
         <li class="archive-month"><time datetime="{{ story.iso[:7] }}">{{ story.date[3:] }}</time></li>
         {% endif %}
         <li>
-          <button type="button" data-action="archive-post:{{ story.slug }}" aria-controls="archive-{{ story.slug }}">{{ story.title }}</button>
+          <button type="button" data-action="archive-post:{{ story.slug }}" aria-expanded="false" aria-controls="archive-{{ story.slug }}">{{ story.title }}</button>
         </li>
       {% endfor %}
     </ul>

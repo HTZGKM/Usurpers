@@ -1,35 +1,3 @@
-.guest-public .dish-choice input {
-  appearance: none;
-  width: 1.1rem;
-  height: 1.1rem;
-  margin: 0;
-  border: 1px solid var(--ember-muted);
-  border-radius: .22rem;
-  display: grid;
-  place-content: center;
-  background: var(--ember-base);
-}
-.guest-public .dish-choice input[type="radio"] { border-radius: 50%; }
-.guest-public .dish-choice input:checked { border-color: var(--ember-gold); }
-.guest-public .dish-choice input[type="radio"]:checked::after {
-  content: "";
-  width: .54rem;
-  height: .54rem;
-  border-radius: 50%;
-  background: var(--ember-gold);
-}
-.guest-public .dish-choice input[type="checkbox"]:checked {
-  background: var(--ember-gold);
-}
-.guest-public .dish-choice input[type="checkbox"]:checked::after {
-  content: "";
-  width: .3rem;
-  height: .6rem;
-  border: solid var(--ember-base);
-  border-width: 0 2px 2px 0;
-  transform: translateY(-1px) rotate(45deg);
-}
-.guest-public .dish-choice:has(:focus-visible) { outline: 2px solid var(--ember-gold); outline-offset: 2px; }
 .guest-public .dish-modal .close {
   width: 44px;
   height: 44px;
@@ -192,7 +160,5 @@
 .guest-public .order-load-error, .guest-public .restaurant-order-dialog [role="alert"] { color: #f2bcb2; }
 .guest-public .order-record-total, .guest-public .order-line-amount { font-variant-numeric: tabular-nums; }
 @media (forced-colors: active) {
-  .guest-public .dish-choice input,
   .guest-public :is(.restaurant-order-fields, .restaurant-inline-form) select { appearance: auto; }
-  .guest-public .dish-choice input:checked::after { content: none; }
 }

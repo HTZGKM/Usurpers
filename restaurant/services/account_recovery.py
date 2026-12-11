@@ -287,6 +287,11 @@ def check_verification_link(token):
         _usable_token(db, token, "verify_email", int(time()))
 
 
+def check_password_reset_link(token):
+    with get_connection() as db:
+        _usable_token(db, token, "reset_password", int(time()))
+
+
 def _consume(db, raw_token, purpose, now):
     row = _usable_token(db, raw_token, purpose, now)
     db.execute("UPDATE account_tokens SET consumed_at=? WHERE token_hash=? AND consumed_at IS NULL", (now, row["token_hash"]))

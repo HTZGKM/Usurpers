@@ -119,34 +119,47 @@
 }
 .settings-security .account-form { display: grid; gap: .8rem; }
 .settings-security .account-form button { justify-self: start; }
-.account-settings [data-account-link-requests] article { padding: 1rem 0; border-top: 1px solid var(--ember-rule); }
-.account-settings [data-link-action] { margin: 0 .5rem .4rem 0; }
 
 /* Password checklist inspired by https://uiverse.io/kennyotsu/wise-rattlesnake-92 */
 .password-guide {
-  box-sizing: border-box;
-  margin-top: .55rem;
-  padding: .75rem 1rem;
-  border: 1px solid #504737;
-  border-inline-start: 3px solid #b5a17a;
-  border-radius: .4rem;
-  background: #171510;
-  color: #e4dac5;
-  font: 400 .85rem/1.5 system-ui, sans-serif;
+  box-sizing:border-box; margin-top:.65rem; padding:14px 16px;
+  border:1px solid #e5c28a47; border-radius:14px;
+  background:linear-gradient(115deg,#251f18,#181510); color:#e8ddcb;
+  font:400 14px/1.45 "Segoe UI",sans-serif;
 }
-.password-guide strong { font-weight: 600; }
-.password-guide ul { display: grid; gap: .2rem; margin: .35rem 0 0; padding: 0; list-style: none; }
-.password-guide li { display: flex; align-items: baseline; gap: .55rem; }
+.password-guide strong { color:#efd6a8; font-size:14px; font-weight:600; }
+.password-guide ul { display:grid; gap:6px; margin:9px 0 0; padding:0; list-style:none; }
+.password-guide li { display:grid; grid-template-columns:20px minmax(0,1fr); align-items:start; gap:9px; }
 .password-guide li::before {
-  content: ''; flex: none; box-sizing: border-box; width: .45rem; height: .45rem;
-  margin-inline: .1rem; border: 1px solid currentColor; border-radius: 50%;
+  content:""; content:"" / "Not met";
+  width:20px; height:20px; border-radius:50%;
+  background:#482a25 url("../images/password-missing.svg") center / 20px 20px no-repeat;
 }
-.password-guide li[data-state="met"] { color: #dec691; }
 .password-guide li[data-state="met"]::before {
-  height: .6rem; width: .35rem; border: 0 solid currentColor; border-width: 0 2px 2px 0;
-  border-radius: 0; transform: translateY(-.05em) rotate(45deg);
+  content:""; content:"" / "Met";
+  background:#223d30 url("../images/password-met.svg") center / 20px 20px no-repeat;
 }
-[data-review] .password-guide { border-inline-start-color: #d99d88; }
-[data-review] .password-guide strong,
-[data-review] .password-guide li[data-state="missing"],
 [data-signup-password] .account-error { color: #f1b5a4; }
+.guest-public #desk-request {
+  position:fixed; z-index:6; box-sizing:border-box; width:min(340px,calc(100vw - 24px));
+  max-height:calc(100dvh - 100px); overflow:auto; padding:14px 16px;
+  border:1px solid #b9975b; border-radius:14px; background:linear-gradient(112deg,#292116,#14110d);
+  box-shadow:0 8px 24px #0006; color:#f5ddaa; font:15px/1.45 "Segoe UI",sans-serif;
+}
+#desk-request strong { font:600 19px/1.25 Georgia,serif; }
+#desk-request p { margin:5px 0 0; color:#eadcc5; }
+#desk-request [data-request-actions]:not([hidden]) { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+#desk-request button { min-height:44px; border-radius:999px; padding:0 14px; cursor:pointer; border:1px solid #a58b60; background:#282219; color:#f3dcac; }
+#desk-request [data-link-action=confirm] { background:#eac789; color:#211609; font-weight:600; }
+#desk-request button:focus-visible { outline:2px solid #ffe2a6; outline-offset:2px; }
+#desk-request button:disabled { opacity:.6; }
+#desk-request [data-request-feedback]:empty { display:none; }
+@media (prefers-reduced-motion:no-preference) {
+  .guest-public #desk-request:not([hidden]) { animation:bill-arrival .25s ease-out both; }
+}
+
+.recovery-page { background:radial-gradient(ellipse at top,#2a2117,#100e0c 65%); }
+.recovery-page .recovery-card { border-color:#806949; border-radius:18px; background:#1b1713; color:#fff1da; }
+.recovery-card input:not([type=hidden]) { border-radius:11px; background:#14110e; border-color:#8a7352; }
+.recovery-card input[type=submit],.recovery-page .auth-result-action { border-radius:999px; color:#211609; background:linear-gradient(115deg,#dfb672,#f7daa3,#e8be7c); }
+.recovery-page .auth-return { display:inline-flex; align-items:center; min-height:44px; text-underline-offset:4px; }

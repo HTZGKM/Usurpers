@@ -179,16 +179,21 @@ def reset_customer_password():
     if request.method == "POST":
         require_form_request()
     form = ResetPasswordForm()
-    if request.method == "GET":
-        form.token.data = request.args.get("token", "")
     message, failed = "", False
-    if form.validate_on_submit():
-        try:
+    try:
+        if request.method == "GET":
+            form.token.data = request.args.get("token", "")
+            account_recovery.check_password_reset_link(form.token.data)
+        elif form.validate_on_submit():
             message = account_recovery.reset_password(form.token.data, form.password.data)["message"]
             session.clear()
             form = None
-        except ServiceError as error:
-            message, failed = error.message, True
+        elif form.token.errors:
+            message, failed, form = "This reset link is incomplete. Request a new email.", True, None
+    except ServiceError as error:
+        message, failed = error.message, True
+        if error.code == "TOKEN_INVALID":
+            form = None
     return render_template("auth/recovery.html", form=form, title="Choose a new password", message=message, failed=failed,
                            explanation="Use 6 to 128 characters. After resetting, all old sessions are signed out; your restaurant records are kept.")
 
@@ -199,7 +204,7 @@ def link_requests():
     if denied is not None:
         return denied
     if request.method == "GET":
-        return jsonify(ok=True, requests=account_linking.pending_links(g.account["username"]))
+        return jsonify(ok=True, owner=g.account["username"], requests=account_linking.pending_links(g.account["username"]))
     data = validated_data(LinkRequestForm)
     result = account_linking.request_link(data["target_type"], data["target_id"], data["candidate_phone"],
                                           g.account["role"] + ":" + g.account["username"])

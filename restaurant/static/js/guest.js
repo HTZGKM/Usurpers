@@ -40,6 +40,11 @@ function showDishImage(dish) {
   const thumbnail = new Image();
   thumbnail.alt = dish.name;
   thumbnail.fetchPriority = "high";
+  thumbnail.onerror = () => {
+    thumbnail.onerror = null;
+    const fallback = imageBase + "editorial/place-setting.webp";
+    if (thumbnailUrl !== fallback) thumbnail.src = fallback;
+  };
   thumbnail.src = thumbnailUrl;
   frame.replaceChildren(thumbnail);
   if (thumbnailUrl === detailUrl) return;
@@ -233,8 +238,11 @@ function promptCustomerSignIn() {
 
 function openCustomerLogin() {
   const returnTo = location.hash;
-  loginPrompt.close();
-  history.pushState({ returnTo }, "", "#My%20account");
+  const fromDish = dishSheet.open && Boolean(detailKey);
+  if (loginPrompt?.open) loginPrompt.close();
+  const fromVisit = route() === "Your table";
+  const fromBooking = route() === "Book a table";
+  history.pushState({ returnTo, fromDish, fromVisit, fromBooking }, "", "#My%20account");
   show(true);
 }
 function animate(el, ms) {
@@ -255,6 +263,7 @@ let availabilityError = false;
 let availabilityVersion = 0;
 let customerPending = false;
 let customerFeedback = "";
+let visitRefreshNoticeTimer;
 let customerVisit = null;
 let customerLoaded = false;
 let customerRefreshVersion = 0;
@@ -267,7 +276,7 @@ function available(t, d) {
     original.date === d.date && original.time === d.time && t[1] >= d.guests);
 }
 
-function syncAvailability(force = false) {
+function syncAvailability(force = false, background = false) {
   const d = { ...state.draft };
   const query = reservationFlow ? restaurantQuery("/reservation-api/available", {
     date: d.date, arrival_time: d.time, party_size: d.guests,
@@ -277,14 +286,18 @@ function syncAvailability(force = false) {
   const version = ++availabilityVersion;
   const retrying = force && query === availabilityKey && availabilityError;
   availabilityKey = query;
-  availabilityLoading = true;
+  availabilityLoading = !background;
   availabilityError = retrying;
-  restaurantRequest(query).then(({ tables: rows, times }) => {
+  return restaurantRequest(query).then(({ tables: rows, times }) => {
     if (version !== availabilityVersion) return;
-    lastAvailability = { tables: new Set(rows.map(table => table.table_id)), draft: d, times };
+    const ids = new Set(rows.map(table => table.table_id));
+    const unchanged = background && !availabilityError && lastAvailability &&
+      ids.size === lastAvailability.tables.size && [...ids].every(id => lastAvailability.tables.has(id)) &&
+      JSON.stringify(times) === JSON.stringify(lastAvailability.times);
+    lastAvailability = { tables: ids, draft: d, times };
     availabilityLoading = false;
     availabilityError = false;
-    if (app.querySelector("#reservation")) syncDraft();
+    if (!unchanged && app.querySelector("#reservation")) syncDraft();
   }).catch(() => {
     if (version !== availabilityVersion) return;
     availabilityLoading = false;
@@ -364,6 +377,7 @@ function syncRoom(d) {
       host.hidden = true;
       if (floor) floor.hidden = false;
       toggle.setAttribute("aria-pressed", "false");
+      toggle.setAttribute("aria-label", "Show 3D seating view");
       roomNote("3D view could not load. Showing the floor plan.");
       return;
     }
@@ -376,6 +390,7 @@ function syncRoom(d) {
       host.hidden = true;
       if (floor) floor.hidden = false;
       toggle.setAttribute("aria-pressed", "false");
+      toggle.setAttribute("aria-label", "Show 3D seating view");
       roomNote("3D view could not start. Showing the floor plan.");
       return;
     }
@@ -545,15 +560,49 @@ function bagButton() {
   const value = mealTotal(state.bag);
   const quantity = state.bag.reduce((sum, line) => sum + line.quantity, 0);
   return quantity
-    ? btn("View bag (" + quantity + ") · ¥" + value, "Your table", "primary menu-bag")
+    ? btn("View bag (" + quantity + ") · ¥" + value, "view-bag", "primary menu-bag")
     : "";
 }
+// Visual feedback only. Native button clicks and browser scrolling stay in control.
+let menuPress;
+function clearMenuPress(event) {
+  if (!menuPress || (event?.pointerId != null && event.pointerId !== menuPress.id)) return;
+  menuPress.row.removeAttribute("data-touch-pressed");
+  menuPress = null;
+}
+app.addEventListener("pointerdown", event => {
+  if (event.pointerType !== "touch") return;
+  clearMenuPress();
+  const row = event.target.closest(".menu-section button.row");
+  if (!event.isPrimary || !row) return;
+  menuPress = { row, id: event.pointerId, x: event.clientX, y: event.clientY };
+  row.setAttribute("data-touch-pressed", "");
+}, { passive: true });
+app.addEventListener("pointermove", event => {
+  if (menuPress?.id === event.pointerId &&
+      Math.hypot(event.clientX - menuPress.x, event.clientY - menuPress.y) > 8) clearMenuPress(event);
+}, { passive: true });
+for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
+  document.addEventListener(type, clearMenuPress, { passive: true, capture: true });
+window.addEventListener("blur", clearMenuPress);
+window.addEventListener("pagehide", clearMenuPress);
+
 let menuEndCategory = "";
 let lastMenuScroll = 0;
 function menuView() {
   mount("menu");
+  app.append(app.querySelector("[data-bag-receipt]"));
   menuEndCategory = "";
   lastMenuScroll = scrollY;
+  // Cached failures may finish before the cloned menu is mounted.
+  for (const image of app.querySelectorAll(".menu-section .row img")) {
+    const fallback = imageBase + "editorial/place-setting.webp";
+    const recover = () => {
+      if (image.getAttribute("src") !== fallback) image.src = fallback;
+    };
+    image.addEventListener("error", recover, { once: true });
+    if (image.complete && !image.naturalWidth) recover();
+  }
   app.querySelector("#bag-entry").innerHTML = bagButton();
 }
 function syncMenuPrices(root) {
@@ -619,22 +668,9 @@ function stepper(k, n) {
     "</div>"
   );
 }
-function showDishChoices(dish, selected) {
-  dishSheet.querySelector(".dish-configuration").innerHTML = optionsForDish(dish)
-    .map(({ name, title, choices, multiple }) => (
-      '<fieldset><legend>' + esc(title) + '</legend><div class="dish-choices">' +
-      choices.map(([key, label, price]) => (
-        '<label class="dish-choice"><input data-dish-option type="' +
-        (multiple ? "checkbox" : "radio") + '" name="' + name + '" value="' + key + '"' +
-        (selected.includes(key) ? " checked" : "") + '><span>' + esc(label) +
-        (price ? ' <small>+¥' + price + '</small>' : '') + "</span></label>"
-      )).join("") + "</div></fieldset>"
-    )).join("");
-}
 function detailLine() {
-  const selected = [...dishSheet.querySelectorAll("[data-dish-option]:checked")].map((option) => option.value);
   const note = dishSheet.querySelector(".dish-note textarea").value.trim();
-  return makeMealLine(menu.get(detailKey), detailLineId, detailQty, selected, note);
+  return makeMealLine(menu.get(detailKey), detailLineId, detailQty, note);
 }
 function dishFeedback(message = "") {
   const feedback = dishSheet.querySelector(".dish-error");
@@ -723,8 +759,10 @@ function updateDetail(animatePrice = true) {
   dishSheet.querySelector("[data-dish-quantity]").innerHTML = stepper("detail", detailQty);
   updateRollingPrice(dishSheet.querySelector("[data-dish-total]"), mealTotal([line]), animatePrice);
 }
+let detailCheck = null;
 function showDetail(k, lineId = null) {
   if (detailKey === k && detailLineId === lineId && dishSheet.open) return;
+  detailCheck = null;
   const dish = menu.get(k);
   const editingLine = state.bag.find((line) => line.id === lineId);
   detailKey = k;
@@ -735,6 +773,8 @@ function showDetail(k, lineId = null) {
   dishSheet.querySelector("#dish-name").textContent = dish.name;
   dishSheet.querySelector(".dish-description").textContent = dish.description;
   const action = dishSheet.querySelector(".primary");
+  action.removeAttribute?.("aria-busy");
+  delete action.dataset.added;
   action.disabled = dish.sold;
   action.dataset.action = !customer ? "customer-sign-in" : "add";
   action.textContent = dish.sold
@@ -748,8 +788,6 @@ function showDetail(k, lineId = null) {
   dishSheet.querySelector(".dish-options").hidden = !canCustomize;
   dishFeedback();
   if (canCustomize) {
-    const defaults = makeMealLine(dish, lineId, detailQty).options;
-    showDishChoices(dish, editingLine?.options ?? defaults);
     dishSheet.querySelector(".dish-note textarea").value = editingLine?.note ?? "";
     updateDetail(false);
   }
@@ -768,6 +806,70 @@ function leaveDetail() {
     show(false);
   }
 }
+let dishExit = null;
+function dismissDish() {
+  if (dishExit || !dishSheet.open) return;
+  if (reduce.matches) return leaveDetail();
+  const startRoute = location.href;
+  const animation = dishSheet.animate([{ opacity: 1 }, { opacity: 0 }], {
+    duration: 120, easing: "ease-out", fill: "forwards",
+  });
+  dishExit = animation;
+  animation.finished.then(() => {
+    if (dishExit !== animation) return;
+    if (dishSheet.open && location.href === startRoute) leaveDetail();
+    if (!dishSheet.open || location.href !== startRoute || !history.state?.dishFromMenu) {
+      animation.cancel();
+      dishExit = null;
+    }
+  }, () => {});
+}
+async function checkAndSaveDetail(button) {
+  if (detailCheck || button.disabled || !dishSheet.open) return;
+  const dish = menu.get(detailKey);
+  const ticket = {};
+  detailCheck = ticket;
+  button.disabled = true;
+  button.setAttribute("aria-busy", "true");
+  try {
+    const latest = await restaurantRequest("/menu/" + dish.id + "/check", undefined, "GET", AbortSignal.timeout(10000));
+    if (latest.username !== customer.username) { location.reload(); return; }
+    if (detailCheck !== ticket || !dishSheet.open) return;
+    dish.sold = latest.price == null;
+    const changed = !dish.sold && Number(latest.price) !== dish.price;
+    if (changed) dish.price = Number(latest.price);
+    if (dish.sold || changed) {
+      syncMenuPrices(document.getElementById("view-menu").content);
+      syncMenuPrices(app);
+      if (dish.sold) button.textContent = "Sold out";
+      else updateDetail(false);
+      dishFeedback(dish.sold ? "This dish just sold out. It was not added." :
+        "The price has changed. Review the new total and confirm again.");
+      return;
+    }
+    button.disabled = false;
+    saveDetailToBag();
+  } catch {
+    if (detailCheck === ticket && dishSheet.open)
+      dishFeedback("Could not check this dish. Your changes are still here. Please try again.");
+  } finally {
+    if (detailCheck === ticket) {
+      detailCheck = null;
+      button.removeAttribute("aria-busy");
+      if (!dish.sold && !button.dataset.added) button.disabled = false;
+    }
+  }
+}
+function positionBagNotice() {
+  const notice = app.querySelector("[data-bag-receipt]");
+  if (!notice?.textContent) return;
+  const navBox = app.querySelector(".guest-navigation").getBoundingClientRect();
+  const toolsBox = app.querySelector(".menu-tools").getBoundingClientRect();
+  const anchor = navBox.bottom > 0 ? navBox : toolsBox;
+  const top = anchor.bottom > 0 && anchor.bottom < innerHeight - 100 ? anchor.bottom : 0;
+  notice.style.setProperty("--notice-left", Math.max(12, anchor.left) + "px");
+  notice.style.setProperty("--notice-top", Math.max(12, top + 10) + "px");
+}
 let bagReceiptTimer;
 function announceBagAddition(line) {
   const receipt = app.querySelector("[data-bag-receipt]");
@@ -776,17 +878,19 @@ function announceBagAddition(line) {
     if (!receipt?.isConnected || dishSheet.open) return;
     clearTimeout(bagReceiptTimer);
     receipt.textContent = "Added " + line.quantity + " × " + line.name + " to your bag.";
-    bagReceiptTimer = setTimeout(() => { receipt.textContent = ""; }, 6500);
+    positionBagNotice();
+    bagReceiptTimer = setTimeout(() => { receipt.textContent = ""; }, 4600);
   }, { once: true });
 }
 function saveDetailToBag() {
+  if (!dishSheet.open || dishSheet.querySelector('[data-action="add"]').disabled) return;
   const line = detailLine();
   const match = state.bag.find((item) =>
     item.id !== detailLineId && item.key === line.key &&
-    item.note === line.note && item.options.join("|") === line.options.join("|"),
+    item.note === line.note,
   );
   if (match && match.quantity + line.quantity > 99) {
-    dishFeedback("You can keep up to 99 of the same item and options in your bag.");
+    dishFeedback("You can keep up to 99 of the same dish with the same note in your bag.");
     return;
   }
   const editing = detailLineId !== null;
@@ -802,6 +906,7 @@ function saveDetailToBag() {
   persist();
   if (!editing) {
     dishSheet.querySelector('[data-action="add"]').disabled = true;
+    dishSheet.querySelector('[data-action="add"]').dataset.added = "true";
     announceBagAddition(line);
   }
   leaveDetail();
@@ -809,12 +914,11 @@ function saveDetailToBag() {
 }
 
 function mealLineMarkup(line, editable = false, cancelItemId = null) {
-  const unavailable = editable && menu.get(line.key)?.sold;
+  const unavailable = editable && mealLineUnavailable(line, menu);
   return '<article class="order-line" aria-label="' + esc(line.name) + '">' +
     '<div class="order-line-copy"><strong>' + esc(line.name) + '</strong>' +
     (line.progress ? '<span class="dish-progress" data-stage="' + esc(line.stage) + '">' + esc(line.progress) + '</span>' : '') +
     '<small>¥' + line.unitPrice + ' each</small>' +
-    (line.labels.length ? '<small>' + esc(line.labels.join(" · ")) + '</small>' : '') +
     (line.note ? '<small>Kitchen note: ' + esc(line.note) + '</small>' : '') +
     '</div><div class="order-line-amount">' +
     (editable && !unavailable ? '' : '<small>× ' + line.quantity + '</small>') +
@@ -851,7 +955,7 @@ function orderLines(row) {
   };
   return row.items.map(item => ({
     name: item.dish_name, quantity: item.quantity, unitPrice: Number(item.unit_price), note: item.note,
-    labels: [], stage: item.supply_issue ? "issue" : item.status,
+    stage: item.supply_issue ? "issue" : item.status,
     progress: item.supply_issue ? "Front desk is arranging a cancellation or replacement" :
       row.queue_id && !row.visit_id ? "Held until you are seated from the waitlist" :
         restaurantPreorderWaiting(row, item) || dishStatuses[item.status] || item.status,
@@ -867,7 +971,9 @@ let customerBill = null;
 let customerSyncError = "";
 let resumeOrderHistory = null;
 let checkingVisit = false;
-const visitUpdatesAllowed = () => route() === "Your table" && !document.hidden && !customerPending &&
+const bookingStatusVisible = () => route() === "Book a table" && !editingBooking &&
+  !app.querySelector("#reservation, #inline-confirm:not([hidden])");
+const visitUpdatesAllowed = () => (route() === "Your table" || bookingStatusVisible()) && !document.hidden && !customerPending &&
   !document.querySelector("dialog[open]");
 
 async function refreshCustomer({ background = false } = {}) {
@@ -887,7 +993,9 @@ async function refreshCustomer({ background = false } = {}) {
     const reservations = reservationData.bookings.map(bookingRecord);
     const openDetails = new Map();
     if (background) {
-      if (!customerSyncError && JSON.stringify([visit, queue, bill, reservations, orders]) ===
+      if (route() === "Book a table" && customerLoaded && !customerSyncError &&
+          JSON.stringify([visit, queue, reservations]) === JSON.stringify([customerVisit, customerQueue, state.bookingHistory])) return;
+      if (customerLoaded && !customerSyncError && JSON.stringify([visit, queue, bill, reservations, orders]) ===
           JSON.stringify([customerVisit, customerQueue, customerBill, state.bookingHistory, state.orderHistory])) return;
       await Promise.all([...app.querySelectorAll("[data-order-record][open]")].map(async record => {
         const id = record.dataset.orderRecord;
@@ -912,7 +1020,8 @@ async function refreshCustomer({ background = false } = {}) {
     state.orderHistory = orders;
     customerLoaded = true;
     if (background) {
-      visitView(openDetails);
+      if (route() === "Book a table") bookingView();
+      else visitView(openDetails);
       return;
     }
   } catch (error) {
@@ -923,9 +1032,18 @@ async function refreshCustomer({ background = false } = {}) {
       if (status) status.textContent = customerSyncError;
       return;
     }
-    if (version === customerRefreshVersion) customerFeedback = error.message;
+    if (version === customerRefreshVersion) {
+      if (route() === "Your table") customerSyncError = "Could not refresh your visit. " + error.message;
+      else customerFeedback = error.message;
+    }
   }
-  if (version === customerRefreshVersion && customerPage() && !editingBooking) show(false);
+  if (version === customerRefreshVersion && customerPage() && !editingBooking) {
+    if (route() === "Book a table" && app.querySelector("#reservation") &&
+        !state.booking && !customerQueue && !customerVisit) syncDraft();
+    else if (route() === "My account" && app.querySelector("[data-account-reservation]")) renderAccountReservation();
+    else show(false);
+  }
+  return version === customerRefreshVersion && !customerSyncError;
 }
 
 async function runCustomer(control, message, work) {
@@ -959,7 +1077,7 @@ async function runCustomer(control, message, work) {
     if (["TABLE_UNAVAILABLE", "CAPACITY_INSUFFICIENT"].includes(error.code) && app.querySelector("#reservation")) {
       syncAvailability(true);
     }
-    if (["ORDER_CHANGED", "BOOKING_CHANGED", "STALE_VERSION", "VERSION_CONFLICT", "BILL_CHANGED", "BILL_NOT_READY"].includes(error.code)) {
+    if (["ORDER_CHANGED", "BOOKING_CHANGED", "ACTIVE_RESERVATION_EXISTS", "STALE_VERSION", "VERSION_CONFLICT", "BILL_CHANGED", "BILL_NOT_READY"].includes(error.code)) {
       await refreshCustomer();
     }
   } finally {
@@ -1232,37 +1350,24 @@ function renderSubmittedOrder(body, order) {
 }
 
 function waitlistMarkup() {
-  if (reservationFlow && !customerQueue) return state.booking ? "" :
+  if (!customerQueue) return state.booking ? "" :
     '<section class="visit-access visit-summary"><h3>Visiting without a reservation?</h3>' +
     '<p>Ask the front desk for a table or a waitlist ticket when you arrive.</p></section>';
-  if (customerQueue) {
-    const called = customerQueue.status === "called";
-    const table = tableLabel(customerQueue.called_table_id);
-    const ahead = Number(customerQueue.parties_ahead);
-    const status = called ? "Table ready" : "Waiting for a table";
-    const instruction = called ? "Show this ticket at the front desk so staff can seat you." :
-      "Stay nearby. When a table is ready, you’ll see it here and can show your ticket at the front desk.";
-    const facts = [["Guests", guestCount(customerQueue.party_size)]];
-    if (called && table) facts.unshift(["Table", table]);
-    else if (!called && Number.isFinite(ahead)) facts.push(["Groups ahead", String(ahead)]);
-    return '<section class="visit-access visit-summary" aria-labelledby="visit-ticket-title">' +
-      '<div class="visit-summary-heading"><h3 id="visit-ticket-title">Waitlist ticket #' + esc(customerQueue.queue_id) + '</h3>' +
-      guestStatus(called ? "called" : "waiting", status) + '</div>' + guestFacts(facts) +
-      '<p>' + esc(instruction) + '</p>' + (reservationFlow
-        ? '<p>This ticket is valid for this meal period. Ask the front desk to leave the queue; any held preorder is cancelled together.</p>'
-        : '<div class="visit-shortcuts">' + btn("Leave the waitlist", "leave-waitlist") + '</div>') + '</section>';
-  }
-  if (state.booking) return "";
-  const capacity = Math.max(0, ...tables.map(row => row[1]));
-  if (!capacity) return "";
-  return '<section class="visit-access visit-summary" aria-labelledby="visit-waitlist-title">' +
-    '<h3 id="visit-waitlist-title">Wait for a table without a reservation</h3>' +
-    '<p>Already at the restaurant? Get a ticket to join the line. We’ll show your ticket and let you know here when a table is ready.</p>' +
-    '<form class="restaurant-inline-form visit-waitlist-form" data-join-waitlist><label class="field">Number of guests' +
-    '<select name="party_size" required>' + Array.from({ length: capacity }, (_, index) => {
-      const guests = index + 1;
-      return '<option value="' + guests + '"' + (guests === Math.min(2, capacity) ? ' selected' : '') + '>' + guestCount(guests) + '</option>';
-    }).join("") + '</select></label><button type="submit" class="primary">Get a waitlist ticket</button></form></section>';
+  const called = customerQueue.status === "called";
+  const table = tableLabel(customerQueue.called_table_id);
+  const ahead = customerQueue.parties_ahead == null ? NaN : Number(customerQueue.parties_ahead);
+  const status = called ? "Table ready" : "Waiting for a table";
+  const instruction = called ? "Show this ticket at the front desk so staff can seat you." :
+    "Stay nearby. When a table is ready, you’ll see it here and can show your ticket at the front desk.";
+  const facts = [["Guests", guestCount(customerQueue.party_size)]];
+  if (called && table) facts.unshift(["Table", table]);
+  else if (!called && Number.isFinite(ahead)) facts.push(["Groups ahead", String(ahead)]);
+  return '<section class="visit-access visit-summary" aria-labelledby="visit-ticket-title">' +
+    '<div class="visit-summary-heading"><h3 id="visit-ticket-title">Waitlist ticket #' + esc(customerQueue.queue_id) + '</h3>' +
+    guestStatus(called ? "called" : "waiting", status) + '</div>' + guestFacts(facts) +
+    '<p>' + esc(instruction) + '</p>' +
+    (reservationFlow ? '<p>This ticket is valid for this meal period. Ask the front desk to leave the queue; any held preorder is cancelled together.</p>' :
+      '<p>Ask the front desk if you need to leave the queue.</p>') + '</section>';
 }
 
 function visitSummary() {
@@ -1324,14 +1429,19 @@ function visitView(openDetails = new Map()) {
   const previousTotal = app.querySelector("[data-bag-total]");
   const lines = state.bag;
   const value = mealTotal(lines);
-  const blocked = lines.some((line) => menu.get(line.key)?.sold);
-  let body = visitSummary() + visitBillMarkup(customerBill) + '<div data-saved-receipts></div>';
+  const blocked = lines.some((line) => mealLineUnavailable(line, menu));
+  const overview = visitSummary() + visitBillMarkup(customerBill) + '<div data-saved-receipts></div>';
+  const bagFirst = history.state?.visitBag && lines.length > 0;
+  let body = bagFirst ? "" : overview;
   if (lines.length) {
+    body += '<section class="visit-bag" aria-labelledby="visit-bag-heading">' +
+      '<div class="visit-summary-heading"><h3 id="visit-bag-heading" tabindex="-1">Your bag</h3>' +
+      '<span class="visit-bag-value">Bag total <strong class="rolling-price" data-bag-total aria-live="polite" aria-atomic="true"></strong></span></div>';
     body += '<div id="lines">' + lines.map((line) => mealLineMarkup(line, true)).join("") + "</div>";
-    body += '<div class="pair"><span>Bag total</span><strong class="rolling-price" data-bag-total aria-live="polite" aria-atomic="true"></strong></div>';
+    body += "</section>";
   }
   if (!customerLoaded) {
-    if (!customerFeedback) body += '<p role="status">Checking your visit…</p>';
+    if (!customerFeedback && !customerSyncError) body += '<p role="status">Checking your visit…</p>';
   } else if (!customerVisit) {
     if (!state.booking && !customerQueue) {
       body += '<section class="visit-access visit-summary"><h3>Reserve a table in advance</h3>' +
@@ -1345,7 +1455,8 @@ function visitView(openDetails = new Map()) {
       : "<p>Your bag is empty.</p>" +
         btn("Explore the menu", "Menu", "primary");
   }
-  if (state.booking || customerVisit || customerQueue || customerFeedback) {
+  if (bagFirst) body += overview;
+  if (state.booking || customerVisit || customerQueue || customerFeedback || customerSyncError) {
     body += '<div class="visit-shortcuts">' + btn("Check for updates", "refresh-visit") + '</div>';
   }
   body += '<p class="statusline" data-visit-sync role="status">' + esc(customerFeedback || customerSyncError) + '</p>';
@@ -1355,7 +1466,7 @@ function visitView(openDetails = new Map()) {
   const focusedAction = app.contains(focused) ? focused.dataset.action : null;
   const cancelledLists = [...app.querySelectorAll(".restaurant-cancelled-items[open]")].map(list => list.closest("[data-order-record]").dataset.orderRecord);
   mount("table");
-  app.querySelector(".panel h2").textContent = lines.length ? "Your bag" : customerVisit ? "At your table" : "Visit overview";
+  app.querySelector(".panel h2").textContent = "Your visit";
   app.querySelector("[data-details]").innerHTML = body;
   const total = app.querySelector("[data-bag-total]");
   if (total) {
@@ -1373,6 +1484,7 @@ function visitView(openDetails = new Map()) {
   (nextFocus ?? (focusedOrder && focusRoot ? focusRoot.querySelector("summary") : null))?.focus({ preventScroll: true });
 }
 
+let previousGuestRoute = "";
 let previousPage = "",
   menuScroll = 0;
 function show(transition = true) {
@@ -1381,11 +1493,14 @@ function show(transition = true) {
     return;
   }
   const requested = route();
-  const destination = requested.startsWith("Menu/") ? "Menu" : requested;
-  // Business updates and dish/category changes must still finish synchronously.
-  const animatePage = transition && previousPage !== "" && destination !== previousPage;
+  const changedRoute = previousGuestRoute !== requested;
+  const betweenMainPages = changedRoute && names.includes(previousGuestRoute) && names.includes(requested);
+  previousGuestRoute = requested;
+  if (changedRoute && menuPourLayer) stopMenuPour();
+  if (betweenMainPages) startMenuPour();
+  // Never blend an outgoing section over a newly mounted destination.
   if (guestPageTransition) {
-    guestPageTransition.run(() => renderGuestPage(transition), { animate: animatePage });
+    guestPageTransition.run(() => renderGuestPage(transition), { animate: false });
   } else {
     renderGuestPage(transition);
   }
@@ -1424,13 +1539,32 @@ function prepareGuestHeading(heading) {
   }
 }
 
+document.addEventListener("click", event => {
+  const entry = event.target.closest(".journal-feed a[href='#Journal/archive']");
+  if (entry && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    history.replaceState({ ...history.state, journalEntry: entry.closest("footer") ? "footer" : "top" }, "");
+  }
+});
+
+function restoreMenuPosition() {
+  const position = history.state?.menuPosition;
+  if (!Number.isFinite(position?.y)) return false;
+  window.scrollTo({ top: position.y, behavior: "instant" });
+  app.querySelector('[data-action="' + CSS.escape(position.action) + '"]')?.focus({ preventScroll: true });
+  syncMenuCategory();
+  return true;
+}
 function renderGuestPage(transition = true) {
   const raw = route();
   const page = raw.startsWith("Menu/") ? "Menu" : raw;
   const category = raw.startsWith("Menu/category/") ? raw.slice(14) : "";
   const dish = page === "Menu" && !category ? raw.slice(5) : "";
   const wasDishOpen = dishSheet.open;
-  if (wasDishOpen && !dish) {
+  if (dishExit && (!dish || detailKey !== dish)) {
+    dishExit.cancel();
+    dishExit = null;
+  }
+  if (wasDishOpen && !dish && !(page === "Your table" && detailLineId !== null)) {
     dishSheet.close();
     detailKey = "";
     detailLineId = null;
@@ -1441,7 +1575,11 @@ function renderGuestPage(transition = true) {
       showDetail(dish);
     } else {
       document.querySelector("#bag-entry").innerHTML = bagButton();
-      if (category && !wasDishOpen) scrollToMenuCategory(category);
+      if (!restoreMenuPosition() && !wasDishOpen) {
+        if (category) scrollToMenuCategory(category);
+        else if (Number.isFinite(history.state?.menuY)) window.scrollTo(0, history.state.menuY);
+        syncMenuCategory();
+      }
     }
     return;
   }
@@ -1468,6 +1606,10 @@ function renderGuestPage(transition = true) {
   else if (page === "Your table") visitView();
   else if (page === "My account") {
     mount("account");
+    if (!customer && (history.state?.fromDish || history.state?.fromVisit || history.state?.fromBooking)) {
+      const label = history.state.fromBooking ? "Back to booking" : history.state.fromVisit ? "Back to your visit" : "Back to dish";
+      app.querySelector(".account-modes")?.insertAdjacentHTML("beforebegin", btn(label, "cancel-dish-login"));
+    }
     if (customer) renderAccountReservation();
     if (!account && history.state?.expired) {
       setAccountMode("login", "Your session expired. Sign in again to continue.");
@@ -1486,10 +1628,33 @@ function renderGuestPage(transition = true) {
     if (link.dataset.action === section) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  const heading = app.querySelector(page === "Journal/archive" ? "h1" : "h2");
+  if (page === "Journal/archive") {
+    for (const post of app.querySelectorAll(".archive-post")) {
+      const details = post.querySelector("details");
+      const button = app.querySelector('[aria-controls="' + post.id + '"]');
+      details.open = (history.state?.journalOpen || []).includes(post.id);
+      button.setAttribute("aria-expanded", String(details.open));
+      details.addEventListener("toggle", () => {
+        if (!post.isConnected || route() !== "Journal/archive") return;
+        button.setAttribute("aria-expanded", String(details.open));
+        const journalOpen = [...app.querySelectorAll(".archive-post details[open]")].map(item => item.closest("article").id);
+        history.replaceState({ ...history.state, journalOpen }, "");
+      });
+    }
+  }
+  const heading = app.querySelector(page.startsWith("Journal") ? "h1" : "h2");
+  if (page === "Journal") heading.tabIndex = -1;
   const pageTitle = { "Journal/archive": "Journal archive", "Your table": "Your visit" }[page] ?? page;
   document.title = pageTitle + " · Double Portion";
-  if (changed) {
+  if (changed && page === "Your table" && history.state?.visitBag && app.querySelector("#visit-bag-heading")) {
+    const bagHeading = app.querySelector("#visit-bag-heading");
+    bagHeading.scrollIntoView({ block: "start", behavior: "instant" });
+    bagHeading.focus({ preventScroll: true });
+  } else if (changed && page === "Journal" && history.state?.journalEntry) {
+    const entry = app.querySelector(history.state.journalEntry === "footer" ? ".journal-feed-footer a" : ".journal-archive-entry");
+    entry.scrollIntoView({block:"center",behavior:"instant"});
+    entry.focus({preventScroll:true});
+  } else if (changed) {
     window.scrollTo(0, page === "Menu" ? menuScroll : 0);
     if (transition) {
       heading?.focus({ preventScroll: true });
@@ -1499,7 +1664,10 @@ function renderGuestPage(transition = true) {
       .find((b) => b.dataset.action === focusAction && !b.disabled)
       ?.focus({ preventScroll: true });
   }
-  if (dish) showDetail(dish);
+  if (dish) {
+    restoreMenuPosition();
+    showDetail(dish);
+  } else if (page === "Menu" && restoreMenuPosition()) return;
   else if (category) scrollToMenuCategory(category);
   else if (page === "Menu") syncMenuCategory();
 }
@@ -1644,10 +1812,19 @@ function openDirectoryLogo(button) {
   ], { duration: 410, easing: "cubic-bezier(.22,.72,.24,1)" });
 }
 
+let directoryDestination = null;
 async function closeDirectory(selected) {
   if (!nav.open || nav.hasAttribute("data-closing")) return;
+  if (selected) {
+    const destination = selected.dataset.action;
+    if (directoryDestination !== null) return;
+    if (route() === destination) { nav.close(); return; }
+    // Keep the directory covering the current page until the native hashchange.
+    directoryDestination = destination;
+    location.hash = encodeURIComponent(destination);
+    return;
+  }
   if (directoryLogo && !reduce.matches) {
-    if (selected) selected.setAttribute("data-departing", "");
     const current = getComputedStyle(directoryLogo).transform;
     directoryLogo.getAnimations().forEach(animation => animation.cancel());
     nav.setAttribute("data-closing", "");
@@ -1657,11 +1834,9 @@ async function closeDirectory(selected) {
     ], { duration: 270, easing: "cubic-bezier(.42,0,.2,1)", fill: "both" });
     await flight.finished.catch(() => {});
     flight.cancel();
-    if (selected) selected.removeAttribute("data-departing");
     nav.removeAttribute("data-closing");
   }
   nav.close();
-  if (selected) go(selected.dataset.action);
 }
 
 document.querySelector("#close").onclick = () => closeDirectory();
@@ -1686,9 +1861,30 @@ if (nav.classList.contains("guest-directory")) {
     backdropPress = false;
   });
 }
+// Some phone keyboards shrink only the visual viewport, leaving vh-based dialogs behind them.
+if (dishSheet && window.visualViewport) {
+  const viewport = window.visualViewport;
+  const note = dishSheet.querySelector(".dish-note textarea");
+  function fitDishEditor() {
+    const editing = dishSheet.open && document.activeElement === note &&
+      matchMedia("(pointer: coarse)").matches && viewport.scale === 1 &&
+      window.innerHeight - viewport.height > 80;
+    dishSheet.toggleAttribute("data-keyboard", editing);
+    if (editing) {
+      dishSheet.style.setProperty("--dish-visible-height", viewport.height + "px");
+      dishSheet.style.setProperty("--dish-visible-top", viewport.offsetTop + "px");
+      dishSheet.scrollTop = dishSheet.scrollHeight;
+    }
+  }
+  viewport.addEventListener("resize", fitDishEditor);
+  viewport.addEventListener("scroll", fitDishEditor);
+  note.addEventListener("focus", fitDishEditor);
+  note.addEventListener("blur", () => requestAnimationFrame(fitDishEditor));
+  dishSheet.addEventListener("close", fitDishEditor);
+}
 dishSheet?.addEventListener("cancel", (e) => {
   e.preventDefault();
-  leaveDetail();
+  dismissDish();
 });
 dishSheet?.addEventListener("click", (e) => {
   if (e.target === dishSheet) {
@@ -1699,15 +1895,11 @@ dishSheet?.addEventListener("click", (e) => {
       e.clientY < r.top ||
       e.clientY > r.bottom
     )
-      leaveDetail();
+      dismissDish();
   }
 });
 document.addEventListener("change", (e) => {
   if (!customer) return;
-  if (e.target.matches("[data-dish-option]")) {
-    updateDetail();
-    return;
-  }
   if (e.target.id === "date" || e.target.id === "guests") {
     state.draft[e.target.id] =
       e.target.id === "guests" ? +e.target.value : e.target.value;
@@ -1720,27 +1912,22 @@ document.addEventListener("submit", (e) => {
     submitAccountForm(e.target);
     return;
   }
-  if (customer && e.target.matches("[data-join-waitlist],[data-create-preorder]")) {
+  if (customer && e.target.matches("[data-create-preorder]")) {
     e.preventDefault();
     const form = e.target;
     const fields = new FormData(form);
     const control = form.querySelector("[type=submit]");
-    runCustomer(control, form.matches("[data-join-waitlist]") ? "Joining the waitlist…" : "Placing your pre-order…", async () => {
-      if (form.matches("[data-join-waitlist]")) {
-        await restaurantRequest("/waiting-queue", { party_size: fields.get("party_size"), contact_name: customer.name });
-        customerFeedback = "You’re in line. Your ticket is shown above.";
-      } else {
-        const booking = state.bookingHistory.find(row => row.id === Number(fields.get("booking_id")));
-        if (!booking || !state.bag.length) return;
-        const { order, recoveredPrevious } = await restaurantSubmitOnce("/bookings/" + booking.id + "/preorders", {
-          ...restaurantOrderFields(state.bag),
-          ...(!reservationFlow ? { estimated_ready_at: booking.date + "T" + slots[booking.time].slice(0, 5) + ":00+08:00" } : {}),
-        });
-        if (!recoveredPrevious) state.bag = [];
-        persist();
-        customerFeedback = "Preorder #" + order.order_id + (recoveredPrevious ? " recovered. Review your current bag before ordering again." :
-          " saved. It reaches the kitchen once you are seated and it is time to prepare it.");
-      }
+    runCustomer(control, "Placing your pre-order…", async () => {
+      const booking = state.bookingHistory.find(row => row.id === Number(fields.get("booking_id")));
+      if (!booking || !state.bag.length || state.bag.some(line => mealLineUnavailable(line, menu))) return;
+      const { order, recoveredPrevious } = await restaurantSubmitOnce("/bookings/" + booking.id + "/preorders", {
+        ...restaurantOrderFields(state.bag),
+        ...(!reservationFlow ? { estimated_ready_at: booking.date + "T" + slots[booking.time].slice(0, 5) + ":00+08:00" } : {}),
+      });
+      if (!recoveredPrevious) state.bag = [];
+      persist();
+      customerFeedback = "Preorder #" + order.order_id + (recoveredPrevious ? " recovered. Review your current bag before ordering again." :
+        " saved. It reaches the kitchen once you are seated and it is time to prepare it.");
       await refreshCustomer();
     });
     return;
@@ -1804,12 +1991,18 @@ document.addEventListener("click", (e) => {
   const a = b.dataset.action;
   if (a === "navigation") {
     nav.showModal();
-    if (isStaff) animate(nav, 200);
-    else openDirectoryLogo(b);
+    if (directoryLogo) openDirectoryLogo(b);
+    else if (isStaff) animate(nav, 200);
     return;
   }
   if (isStaff) {
     if (a.startsWith("workspace:")) goWorkspace(a.slice(10));
+    return;
+  }
+  if (a === "view-bag") {
+    history.pushState({ visitBag: true }, "", "#Your%20table");
+    show(false);
+    refreshCustomer();
     return;
   }
   if (names.includes(a)) {
@@ -1818,7 +2011,12 @@ document.addEventListener("click", (e) => {
     return;
   }
   if (a === "customer-sign-in") {
-    promptCustomerSignIn();
+    if (dishSheet.open || ["Your table", "Book a table"].includes(route())) openCustomerLogin();
+    else promptCustomerSignIn();
+    return;
+  }
+  if (a === "cancel-dish-login") {
+    if (!accountRequestPending && (history.state?.fromDish || history.state?.fromVisit || history.state?.fromBooking)) history.back();
     return;
   }
   if (a === "open-customer-login") {
@@ -1826,22 +2024,31 @@ document.addEventListener("click", (e) => {
     return;
   }
   if (a.startsWith("section:")) {
+    const categoryRoute = "Menu/category/" + a.slice(8);
+    if (route() !== categoryRoute) {
+      history.replaceState({ ...history.state, menuY: scrollY }, "");
+      history.pushState(null, "", "#" + categoryRoute);
+    }
     scrollToMenuCategory(a.slice(8), reduce.matches ? "instant" : "smooth");
     return;
   }
   if (a.startsWith("archive-post:")) {
     const post = document.getElementById(b.getAttribute("aria-controls"));
-    post?.focus({ preventScroll: true });
+    if (!post) return;
+    post.querySelector("details").open = true;
+    post.querySelector("summary").focus({ preventScroll: true });
     post?.scrollIntoView({ behavior: reduce.matches ? "instant" : "smooth" });
     return;
   }
   if (a.startsWith("dish:")) {
-    history.pushState({ dishFromMenu: true }, "", "#Menu/" + a.slice(5));
+    const menuPosition = { y: scrollY, action: a };
+    history.replaceState({ ...history.state, menuPosition }, "");
+    history.pushState({ dishFromMenu: true, menuPosition }, "", "#Menu/" + a.slice(5));
     show(false);
     return;
   }
   if (a === "close-dish") {
-    leaveDetail();
+    dismissDish();
     return;
   }
   if (!customer) return;
@@ -1945,14 +2152,17 @@ document.addEventListener("click", (e) => {
     return;
   }
   if (a === "refresh-visit") {
-    runCustomer(b, "Refreshing your visit…", refreshCustomer);
-    return;
-  }
-  if (a === "leave-waitlist" && customerQueue) {
-    runCustomer(b, "Leaving the waitlist…", async () => {
-      await restaurantRequest("/waiting-queue/" + customerQueue.queue_id, {}, "DELETE");
-      customerFeedback = "You left the waitlist.";
-      await refreshCustomer();
+    runCustomer(b, "Refreshing your visit…", async () => {
+      if (!await refreshCustomer() || route() !== "Your table") return;
+      const message = "Your visit is up to date.";
+      customerFeedback = message;
+      clearTimeout(visitRefreshNoticeTimer);
+      visitRefreshNoticeTimer = setTimeout(() => {
+        if (customerFeedback !== message) return;
+        customerFeedback = "";
+        const status = app.querySelector("[data-visit-sync]");
+        if (status?.textContent === message) status.textContent = customerSyncError;
+      }, 3500);
     });
     return;
   }
@@ -1961,7 +2171,7 @@ document.addEventListener("click", (e) => {
     const line = state.bag.find((item) => item.id === Number(id));
     if (!line) return;
     if (command === "edit-line") {
-      showDetail(line.key, line.id);
+      if (!mealLineUnavailable(line, menu)) showDetail(line.key, line.id);
     } else {
       state.bag = state.bag.filter((item) => item.id !== line.id);
       persist();
@@ -1990,11 +2200,11 @@ document.addEventListener("click", (e) => {
     return;
   }
   if (a === "add" && detailKey && !menu.get(detailKey).sold) {
-    saveDetailToBag();
+    checkAndSaveDetail(b);
     return;
   }
   if (a === "order" && customerVisit && state.bag.length) {
-    if (state.bag.some((line) => menu.get(line.key)?.sold)) return;
+    if (state.bag.some((line) => mealLineUnavailable(line, menu))) return;
     runCustomer(b, "Placing your order…", async () => {
       const { order, recoveredPrevious } = await restaurantSubmitOnce("/visits/" + customerVisit.visit_id + "/orders",
         restaurantOrderFields(state.bag));
@@ -2014,17 +2224,37 @@ document.addEventListener("click", (e) => {
     return;
   }
 });
+if (!isStaff) {
+  window.addEventListener("pagehide", stopMenuPour);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) stopMenuPour(); });
+}
 window.addEventListener("hashchange", () => {
-  show(true);
+  const fromDirectory = directoryDestination !== null;
+  directoryDestination = null;
+  if (fromDirectory && nav.open) nav.close();
+  show(!fromDirectory);
+  if (fromDirectory) {
+    app.removeAttribute("data-guest-enter");
+    const heading = app.querySelector("h1");
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus({preventScroll:true});
+    }
+  }
   if (customer && customerPage()) refreshCustomer();
 });
 window.addEventListener("scroll", syncMenuCategory, { passive: true });
 window.addEventListener("resize", syncMenuCategory);
+window.addEventListener("scroll", positionBagNotice, { passive: true });
+window.addEventListener("resize", positionBagNotice);
 if (customer) {
   // One reload for all concurrent 401s. The server renders fresh identity and CSRF
   // data. Preserve the destination only, never replay an interrupted write.
   document.addEventListener("restaurant:session-expired", () => {
     ++customerRefreshVersion;
+    if (dishSheet.open && detailKey && !menu.get(detailKey)?.sold) {
+      try { sessionStorage.setItem(key + ".interrupted", JSON.stringify(detailLine())); } catch {}
+    }
     history.replaceState({ expired: true, returnTo: location.hash || "#Home" }, "", "#My%20account");
     location.reload();
   }, { once: true });
@@ -2032,14 +2262,44 @@ if (customer) {
     if (event.persisted) location.reload();
   });
 }
+let restoreInterrupted = false;
 if (customer && history.state?.returnTo?.startsWith("#")) {
-  history.replaceState(null, "", history.state.returnTo);
+  restoreInterrupted = Boolean(history.state.expired);
+  if (history.state.fromDish || history.state.fromVisit || history.state.fromBooking) {
+    // Return to the entry that opened sign-in.
+    history.back();
+  } else history.replaceState(null, "", history.state.returnTo);
 }
 show(false);
+if (restoreInterrupted) {
+  try {
+    const draft = JSON.parse(sessionStorage.getItem(key + ".interrupted"));
+    sessionStorage.removeItem(key + ".interrupted");
+    if (draft && menu.get(draft.key)?.id === draft.dishId && !menu.get(draft.key).sold &&
+        (route() === "Menu/" + draft.key || (route() === "Your table" && state.bag.some(line => line.id === draft.id)))) {
+      showDetail(draft.key, draft.id);
+      detailQty = draft.quantity;
+      dishSheet.querySelector(".dish-note textarea").value = draft.note;
+      updateDetail(false);
+      dishFeedback("Your changes were restored. Review them before saving.");
+    }
+  } catch {}
+}
 if (customer && customerPage()) refreshCustomer();
 if (customer) {
   tableCheckout.listen();
   const checkVisit = async () => {
+    if (route() === "Book a table" && !document.hidden && !checkingVisit && !customerPending &&
+        !pendingCreation && !editConflict && !document.querySelector("dialog[open]") &&
+        app.querySelector("#reservation") && !availabilityLoading) {
+      checkingVisit = true;
+      try {
+        await syncAvailability(true, true);
+      } finally {
+        checkingVisit = false;
+      }
+      return;
+    }
     if (checkingVisit || !visitUpdatesAllowed()) return;
     checkingVisit = true;
     try {

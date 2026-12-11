@@ -121,10 +121,11 @@ class CustomerPresentationTests(unittest.TestCase):
         for path, message in {
             '/auth/register': 'Creating your account…',
             '/auth/forgot-password': 'Requesting a reset email…',
-            '/auth/reset-password': 'Updating your password…',
+            '/auth/reset-password?token=valid-test-link': 'Updating your password…',
         }.items():
             with self.subTest(path=path):
-                page = PageMarkup(client.get(path).get_data(as_text=True))
+                with patch("restaurant.services.account_recovery.check_password_reset_link"):
+                    page = PageMarkup(client.get(path).get_data(as_text=True))
                 self.assertIn('/static/js/guest-wait.js', page.assets)
                 self.assertTrue(any(tag == 'form' and attrs.get('method') == 'post'
                                     and attrs.get('data-wait-message') == message

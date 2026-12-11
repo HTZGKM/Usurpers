@@ -15,6 +15,9 @@
   <link rel="icon" type="image/png" sizes="64x64" href="{{ url_for('static', filename='favicon.png', v='full-mark') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/guest.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/guest-type.css') }}">
+  {% if not staff_links or role == 'frontdesk' %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/restaurant-directory.css') }}">
+  {% endif %}
   {% if not staff_links %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/guest-ember.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/guest-visit.css') }}">
@@ -72,13 +75,23 @@
   {% if role == 'customer' %}<script defer src="/static/js/checkout-ui.js"></script>{% endif %}
   <script defer src="{{ url_for('static', filename='js/guest.js') }}"></script>
 </head>
-<body{% if not staff_links %} class="guest-public"{% endif %} data-images="{{ url_for('static', filename='images/atelier/') }}">
+<body{% if not staff_links %} class="guest-public"{% elif role == 'frontdesk' %} class="desk-navigation-theme"{% endif %} data-images="{{ url_for('static', filename='images/atelier/') }}">
   {% if role == 'customer' %}
   {% include 'customer/_printer.html' %}
+  <aside id="desk-request" aria-label="Front desk request" hidden>
+    <strong data-request-title aria-live="polite"></strong>
+    <p data-request-detail></p>
+    <div data-request-actions>
+      <button type="button" data-link-action="confirm">Confirm this is mine</button>
+      <button type="button" data-link-action="decline">Decline</button>
+    </div>
+    <p data-request-feedback role="status"></p>
+  </aside>
+  <script defer src="{{ url_for('static', filename='js/guest-link-notice.js') }}"></script>
   {% endif %}
   <main{% if not staff_links %} class="home"{% endif %} id="app">{% if not staff_links %}{{ homepage(role) }}{% endif %}</main>
-  <dialog id="nav"{% if not staff_links %} class="guest-directory"{% endif %} aria-label="Navigation">
-    {% if not staff_links %}<span class="directory-logo" aria-hidden="true"></span>{% endif %}
+  <dialog id="nav"{% if not staff_links or role == 'frontdesk' %} class="guest-directory"{% endif %} aria-label="Navigation">
+    {% if not staff_links or role == 'frontdesk' %}<span class="directory-logo" aria-hidden="true"></span>{% endif %}
     <p class="nav-wordmark">Double Portion</p>
     <button type="button" class="close" id="close" aria-label="Close navigation" autofocus>×</button>
     <nav class="nav-links" aria-label="Restaurant navigation">
@@ -97,7 +110,7 @@
     <template id="view-workspace">
       {% if role != 'admin' %}
       <div class="staff-toolbar">
-        {{ header(staff_links) }}
+        {{ header(staff_links, branded=role == 'frontdesk') }}
         {{ sign_out(logout_form) }}
       </div>
       {% endif %}
@@ -131,10 +144,8 @@
             <p>Sign in to view your reservations, orders and bag.</p>
             {{ button('Sign in to view your visit', 'customer-sign-in', 'primary') }}
           </div>
-          <div class="visit-shortcuts">
-            {{ button('Book a table', 'Book a table') }}
-            {{ button('Explore the menu', 'Menu') }}
-          </div>
+          <img class="visit-table-sketch" src="{{ url_for('static', filename='images/home/visit-table-for-two.svg') }}"
+               width="440" height="195" alt="" aria-hidden="true">
         {% endif %}
       {% endcall %}
     </template>

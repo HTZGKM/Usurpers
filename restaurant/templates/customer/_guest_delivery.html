@@ -1,25 +1,24 @@
 {% from 'customer/_guest_parts.html' import action_arrow %}
-{{ cover('delivery-cover', 'Delivery', 'Pizza in a partly open takeaway box on a dark marble counter') }}
+{{ cover('delivery-cover', 'Delivery', caption='Our delivery service is in the works.') }}
 <div class="delivery-grid">
-  <section class="panel delivery-panel" aria-labelledby="delivery-hours">
-    <h2 class="delivery-heading" id="delivery-hours" tabindex="-1">Delivery hours</h2>
-    <dl class="delivery-hours">
-      <div><dt>Lunch</dt><dd>Coming soon</dd></div>
-      <div><dt>Dinner</dt><dd>Coming soon</dd></div>
-    </dl>
+  <section class="panel delivery-panel delivery-clock" aria-labelledby="delivery-hours">
+    <h2 id="delivery-hours" tabindex="-1">Planned delivery hours</h2>
+    <p class="delivery-hours-mark"><em>24</em> <span>hours</span></p>
+    <p>Round-the-clock delivery is in the works.</p>
   </section>
   <figure class="delivery-photo">
-    <img src="{{ url_for('static', filename='images/ember/hearth.webp') }}"
-         alt="A wood fire glowing in the stone oven">
+    <img src="{{ url_for('static', filename='images/ember/hearth.webp') }}" alt="A wood fire glowing in the stone oven">
   </figure>
-  <section class="panel delivery-panel delivery-area" aria-labelledby="delivery-area">
-    <span class="delivery-pin" aria-hidden="true"></span>
-    <h2 id="delivery-area">Service area</h2>
-    <p class="delivery-availability">Coming soon</p>
+  <section class="panel delivery-panel delivery-map" aria-labelledby="delivery-area">
+    <h2 id="delivery-area">Map preview</h2>
+    <p>Covent Garden, London</p>
+    <iframe title="Example location at Covent Garden, London" loading="lazy"
+            src="https://www.openstreetmap.org/export/embed.html?bbox=-0.1294%2C51.5093%2C-0.1150%2C51.5156&amp;layer=mapnik&amp;marker=51.5124%2C-0.1222"></iframe>
+    <a href="https://www.openstreetmap.org/?mlat=51.5124&amp;mlon=-0.1222#map=16/51.5124/-0.1222" target="_blank" rel="noopener noreferrer">View on OpenStreetMap ↗</a>
   </section>
   <section class="panel delivery-panel" aria-labelledby="delivery-kitchen">
-    <h2 class="delivery-heading" id="delivery-kitchen">From the kitchen</h2>
-    <p>For now, join us for burgers and pizza at the restaurant.</p>
+    <h2 id="delivery-kitchen">Dine with us</h2>
+    <p>While we prepare delivery, join us for burgers and pizza at the restaurant.</p>
     <div class="delivery-links">
       <button type="button" class="primary" data-action="Menu">Explore the menu {{ action_arrow() }}</button>
       <button type="button" class="secondary" data-action="Book a table">Book a table {{ action_arrow() }}</button>

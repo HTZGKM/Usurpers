@@ -598,3 +598,61 @@ dialog.desk-checkout form button[value=cancel] { background:transparent; border-
 .desk-checkout button:disabled { opacity:.55; cursor:default }
 .desk-checkout button:enabled:hover { filter:brightness(1.13) }
 .desk-confetti { position:fixed; pointer-events:none; z-index:9999; top:56%; left:50%; width:7px; height:12px; border-radius:1px }
+
+/* Service, billing and shift review use the guest-facing brass palette. */
+.frontdesk :is([data-desk-service-view],[data-desk-billing]) .desk-panel,
+.frontdesk [data-desk-billing], .frontdesk .shift-closeout {
+  background:linear-gradient(130deg,#231c15,#15120f 75%); color:#f5ead6;
+  border:1px solid #806949; border-radius:16px;
+}
+.frontdesk :is([data-desk-service-view],[data-desk-billing],.shift-closeout) :is(h2,h3) {
+  color:#ffeccc; line-height:1.15;
+}
+.frontdesk :is([data-desk-service-view],[data-desk-billing],.shift-closeout) :is(button,summary,select,input) {
+  min-height:44px; box-sizing:border-box;
+}
+.frontdesk :is([data-desk-service-view],[data-desk-billing],.shift-closeout) :is(.desk-confirm,[data-closeout-complete]) {
+  padding-inline:16px; border:1px solid #f0c88a; border-radius:999px; color:#261a0c; background:linear-gradient(115deg,#dfb672,#f7daa3,#e8be7c); font-weight:650;
+}
+.frontdesk :is([data-desk-service-view],[data-desk-billing],.shift-closeout) :is(.desk-subtle,[data-closeout-refresh]) {
+  border:1px solid #8c7452; color:#f0d4a5; background:#292219; border-radius:999px; padding-inline:14px;
+}
+.frontdesk [data-desk-service-view] :is(select,input) { color-scheme:dark; color:#fff1da; border:1px solid #887355; border-radius:10px; background-color:#171410; }
+.frontdesk [data-billing-order] summary { padding:10px 8px; color:#f6d496; cursor:pointer; font-weight:650; }
+.frontdesk :is([data-desk-service-view],[data-desk-billing],.shift-closeout) :is(button,input,select,summary):focus-visible,
+.desk-checkout button:focus-visible { outline:2px solid #ffdda0; outline-offset:2px; }
+@font-face {
+  font-family:"Barlow Condensed Desk"; src:url("../fonts/BarlowCondensed-SemiBold.ttf") format("truetype");
+  font-weight:600; font-display:swap;
+}
+.frontdesk :is([data-desk-service-view],[data-desk-billing],.shift-closeout) h2,
+dialog.desk-checkout h2 { font:600 clamp(25px,2.3vw,34px)/1.12 "Barlow Condensed Desk","Arial Narrow",sans-serif; }
+.frontdesk [data-service-orders] [data-desk-write$="/cancel"] { border-color:#947267; color:#f1c6b5; }
+.frontdesk [data-service-orders] [data-desk-write$="/serve"] { border-color:#adc79a; color:#d4ecc4; background:#253123; }
+.frontdesk [data-desk-service-view] .desk-service-order { overflow-wrap:anywhere; }
+.frontdesk :is([data-desk-service-view],[data-desk-billing]) button:disabled { opacity:.55; cursor:default; }
+dialog.desk-checkout form button[value] { border-radius:999px; }
+
+/* The desk shares the customer directory and keeps its own workspace shortcuts. */
+.desk-navigation-theme {
+  --ember-base: #100e0c;
+  --ember-ink: #fff1da;
+  --ember-rule: #65533a;
+  --ember-display: "Palatino Linotype", Georgia, serif;
+}
+.desk-navigation-theme .staff-compact-nav {
+  gap: 4px;
+  padding: 7px 8px;
+  border: 1px solid #e5c28a52;
+  border-radius: 21px;
+  background: linear-gradient(115deg,#261f17,#12100e 52%,#191611);
+}
+.desk-navigation-theme .staff-compact-nav button { min-height: 44px; border-radius: 13px; }
+.desk-navigation-theme .staff-compact-nav .toggle { display:grid; place-items:center; width:44px; padding:0; }
+.desk-navigation-theme .nav-menu-icon { display:block; width:36px; height:36px; background:center / contain no-repeat url("../favicon.png"); }
+.desk-navigation-theme .staff-compact-nav .brand { color:#fff1da; padding-inline:4px 14px; }
+.desk-navigation-theme .staff-compact-nav .staff-nav-link { padding-inline:12px; font:600 12px/1.25 "Segoe UI",sans-serif; letter-spacing:.055em; }
+.desk-navigation-theme .staff-compact-nav button:is(:hover,:focus-visible,[aria-current="page"]) { color:#ffe0a7; background:#ebc7881c; text-decoration:none; }
+@media (max-width: 650px) {
+  .desk-navigation-theme .staff-shortcuts { display:none; }
+}
