@@ -115,7 +115,7 @@ function mountAdminWorkspace(root, layout, catalog, navigate, reservationFlow) {
         id: String(line.dish_id), qty:line.quantity, name:line.dish_name, unit:Number(line.unit_price),
         status:itemStatuses[line.status] || line.status, note:line.note, issue:line.supply_issue,
         category:categories[line.category],
-        inKitchen: ['waiting','cooking'].includes(line.queue_status),
+        queueStatus: line.queue_status, queuedAt: localTimestamp(line.queued_at),
         readyAt: line.queue_status === 'ready' && line.ready_at ? localTimestamp(line.ready_at) : '',
       }));
       const remaining = items.filter(item => item.status !== 'Cancelled');
@@ -574,6 +574,19 @@ function mountAdminWorkspace(root, layout, catalog, navigate, reservationFlow) {
         '</span></td><td class="dp-right"><strong class="dp-recent-total">' + money(orderTotal(order)) +
         '</strong></td></tr>').join('') + '</tbody></table></div></section>';
   }
+  function prepQueueMetric(prep) {
+    const items = prep.flatMap(order => order.items);
+    const waiting = items.filter(item => item.queueStatus === 'waiting' && !item.issue);
+    if (!waiting.length) {
+      const caption = items.some(item => item.queueStatus === 'cooking') ? 'Preparation in progress' :
+        items.some(item => item.issue) ? 'Awaiting a substitution or cancellation' : 'No items awaiting prep';
+      return {count:0, caption};
+    }
+    const oldest = waiting.map(item => item.queuedAt).filter(Boolean).sort()[0];
+    return {count:waiting.length, caption:oldest
+      ? 'Longest queue wait: ' + elapsedMinutes(oldest.slice(0,10), oldest.slice(11,16)) + ' min'
+      : 'Waiting for preparation'};
+  }
   function overview() {
     const tablesWithVisits = floor.map(table => liveTable(table.id));
     const occupied = tablesWithVisits.filter(booking => booking?.status === 'Seated').length;
@@ -583,9 +596,7 @@ function mountAdminWorkspace(root, layout, catalog, navigate, reservationFlow) {
       return booking.status === 'Reserved' && offset >= 0 && offset < 60;
     });
     const { ready:readyOrders, prep:queuedOrders } = queueLanes();
-    const queue = queuedOrders.reduce((sum,order) =>
-      sum + order.items.filter(item => item.status === 'Queued').length, 0);
-    const oldest = queuedOrders.reduce((age,order) => Math.max(age, elapsedMinutes(order.day, order.time)), 0);
+    const queue = prepQueueMetric(queuedOrders);
     const paidOrders = salesOrders.filter(order => order.paidDay === serviceDate);
     const paidAmount = paidOrders.reduce((sum,order) => sum + orderTotal(order), 0);
     const upcomingGuests = upcoming.reduce((sum,booking) => sum + booking.guests, 0);
@@ -594,8 +605,7 @@ function mountAdminWorkspace(root, layout, catalog, navigate, reservationFlow) {
       '<section class="dp-summary" aria-label="Current service figures">' +
       stat('Occupied tables', occupied + ' / ' + floor.length, floor.filter(table => table.status === 'available').length +
         ' available now', 'Floor plan', 'floor') +
-      stat('Items awaiting prep', queue, queuedOrders.length ? 'Oldest order placed ' + oldest + ' min ago' :
-        'No orders in preparation', 'Kitchen queue', 'queue') +
+      stat('Items awaiting prep', queue.count, queue.caption, 'Kitchen queue', 'queue') +
        stat('Orders today', orders.filter(order => order.status !== 'Cancelled').length,
          orders.filter(order => order.status === 'Cancelled').length + ' cancelled · Simulated receipts ' + money(paidAmount), 'Orders', 'orders', 'data-reset-orders="today"') +
       stat('Guests in next hour', upcomingGuests, firstBooking
@@ -770,7 +780,7 @@ function mountAdminWorkspace(root, layout, catalog, navigate, reservationFlow) {
       if (items.length && items.every(item => item.status === 'Ready' && !item.issue)) {
         ready.push({ ...order, items,
           readyAt:items.map(item => item.readyAt).filter(Boolean).sort().at(-1) || '' });
-      } else if (items.some(item => item.inKitchen || item.issue)) prep.push({ ...order, items });
+      } else if (items.some(item => ['waiting','cooking'].includes(item.queueStatus) || item.issue)) prep.push({ ...order, items });
     }
     ready.sort((a,b) => (a.readyAt || a.day + 'T' + a.time).localeCompare(b.readyAt || b.day + 'T' + b.time));
     return { ready, prep:prep.reverse() };

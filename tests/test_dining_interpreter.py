@@ -40,18 +40,19 @@ class InterpreterTests(TestCase):
             with patch("restaurant.services.session_service.session_account", return_value={"role":"customer","is_active":True}):
                 interpreter.return_value = {"intent":"booking"}
                 self.assertEqual(self.client.post("/assistant/interpret",data=payload).json["plan"],{"intent":"booking"})
-            interpreter.assert_called_once_with("tomorrow dinner","2026-12-11")
+            interpreter.assert_called_once_with("tomorrow dinner","2026-12-11",None)
 
     def test_projected_request_and_structured_response(self):
         model = {"intent":"booking", "guests":2, "date":"2026-12-12", "time":"18:30"}
         envelope = {"status":"completed","output":[{"content":[{"type":"output_text","text":json.dumps(model)}]}]}
         with patch.dict("os.environ", {"USURPERS_AI_API_KEY": "test-key"}), patch.object(api, "_has_capacity", return_value=True), patch.object(api, "urlopen", return_value=BytesIO(json.dumps(envelope).encode())) as network:
-            self.assertEqual(api.interpret("Book tomorrow for Lydia and two guests", "2026-12-11"),model)
+            self.assertEqual(api.interpret("Book tomorrow for Lydia and two guests", "2026-12-11","booking"),model)
         outgoing = network.call_args.args[0]
         data = json.loads(outgoing.data)
         self.assertEqual(outgoing.full_url, "https://api.openai.com/v1/responses")
         self.assertNotIn("lydia", data["input"].lower())
         self.assertIn("two guests", data["input"].lower())
+        self.assertEqual(json.loads(data["input"])["active_intent"],"booking")
         self.assertIs(data["store"], False)
 
     def test_sensitive_messages_and_unknown_fields(self):
@@ -147,6 +148,16 @@ class InterpreterTests(TestCase):
                 self.assertEqual((first["model"],first["stage"],first["status"]),(api._scnet_pairs[0][1],first_stage,status))
                 self.assertEqual((second["model"],second["stage"],second["status"]),(api._scnet_pairs[1][1],"decode","ok"))
                 self.assertNotIn("private",response.text)
+
+    def test_only_configured_backup_gets_full_budget(self):
+        with patch.dict("os.environ", {"USURPERS_SCNET_DEEPSEEK_KEY":"private-deep"},clear=True), patch.dict(api._quota_retry_at,clear=True), patch.object(api,"_has_capacity",return_value=True), patch.object(api,"_scnet_open",side_effect=TimeoutError) as network:
+            self.assertIsNone(api.interpret("book dinner","2026-12-11"))
+            network.assert_called_once()
+            call = network.call_args
+            self.assertEqual(call.kwargs["timeout"],22)
+            self.assertEqual(call.kwargs["attempt"]["model"],"DeepSeek-V4.1-Flash-1017-Event")
+            self.assertEqual(call.args[0].get_header("Authorization"),"Bearer private-deep")
+            self.assertIs(json.loads(call.args[0].data)["enable_thinking"],False)
 
     @patch.dict("os.environ", {"NO_PROXY":"*"})
     def test_https_transport_tracks_socket_and_response_headers(self):

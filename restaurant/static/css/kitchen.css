@@ -17,8 +17,12 @@ main.kitchen-page {
 }
 
 .kitchen-content {
-  padding-top: clamp(25px, 5vh, 56px);
+  margin: 0;
+  border: 0;
+  min-inline-size: 0;
+  padding: clamp(25px, 5vh, 56px) 0 0;
 }
+.kitchen-content:disabled .kitchen-action { opacity: .55; cursor: wait; }
 
 .kitchen-heading {
   flex-wrap: wrap;

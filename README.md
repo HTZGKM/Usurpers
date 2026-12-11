@@ -59,7 +59,9 @@ Double Portion 是一个单店餐厅预约与点餐系统。顾客、前台、�
 
 餐厅中英文问答维护在 `restaurant/static/js/dining-knowledge.js`。本地模式可直接演示。可选模型解释由 Flask 通过 OpenAI Responses API 提供，在启动环境或托管项目中设置服务端变量 `USURPERS_AI_API_KEY` 和 `USURPERS_AI_MODEL`（默认 `gpt-4o-mini`）。已登录顾客的复杂表述可使用模型识别，查余位、计算价格及业务提交继续使用原有应用逻辑。
 
-超算互联网使用服务端变量 `USURPERS_SCNET_GLM_KEY` 和 `USURPERS_SCNET_DEEPSEEK_KEY`，分别绑定 GLM-5.3-Flash 和 DeepSeek-V4.1-Flash-1017-Event。通过官方 Chat Completions 接口调用。优先使用 GLM；余额不足或明确的套餐额度耗尽时尝试备用模型。耗尽的模型在当前服务进程暂停五分钟，普通限流时返回本地解析。实际可用额度取决于平台账户或活动套餐。
+超算互联网使用服务端变量 `USURPERS_SCNET_GLM_KEY` 和 `USURPERS_SCNET_DEEPSEEK_KEY`，分别绑定 `GLM-5.3-Flash` 和 `DeepSeek-V4.1-Flash-1017-Event`。配置任一项即可启用 SCNet。两项都可用时优先请求 GLM，主模型等待预算为 12 秒。连接中断、响应超时、HTTP 408、5xx 或明确的额度耗尽会触发一次 DeepSeek 备用请求，备用模型另有 22 秒预算。只有一个模型可用时，其等待预算为 22 秒。普通限流和凭证错误会返回本地解析。已耗尽额度的模型在当前进程暂停五分钟。供应商可能分别计量已接收的主、备请求，实际额度以活动套餐为准。
+
+可通过已登录顾客的 `/assistant/interpret` 响应核对模型调用。`provider_status` 为 `ok` 且 `plan` 有值表示已获得模型方案。`provider_attempts` 会给出实际尝试的模型、阶段、状态和耗时。浏览器等待最多 40 秒，超时后本地问答继续可用。
 
 在仓库根目录安装依赖并启动：
 

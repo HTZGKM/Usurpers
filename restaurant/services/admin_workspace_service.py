@@ -23,7 +23,7 @@ def _order_rows(db, condition="", values=()):
         f"""SELECT l.order_id, l.dish_id, l.quantity, l.unit_price, l.note, l.status, l.supply_issue,
                    COALESCE(l.dish_name_snapshot,d.dish_name) AS dish_name,
                    CASE WHEN l.dish_name_snapshot IS NULL THEN d.category ELSE l.category_snapshot END AS category,
-                   q.status AS queue_status, q.completed_at AS ready_at
+                   q.status AS queue_status, q.created_at AS queued_at, q.completed_at AS ready_at
             FROM orders h
             JOIN order_items l ON l.order_id = h.order_id
             JOIN dishes d ON d.dish_id = l.dish_id
