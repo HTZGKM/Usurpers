@@ -71,7 +71,7 @@ class InterpreterTests(TestCase):
             self.assertIsNone(api.interpret("book a table", "2026-12-11"))
         network.assert_not_called()
 
-    def test_scnet_switches_only_on_quota_and_cools_down_the_exhausted_model(self):
+    def test_scnet_respects_quota_cooldown_and_stops_on_generic_rate_limit(self):
         from urllib.error import HTTPError
         keys = {"USURPERS_SCNET_GLM_KEY":"glm-test", "USURPERS_SCNET_DEEPSEEK_KEY":"deep-test"}
         def success():
@@ -80,7 +80,7 @@ class InterpreterTests(TestCase):
                                             (429,b"rate limited",False),(401,b"",False)):
             with self.subTest(code=code,detail=detail), patch.dict("os.environ",keys,clear=True), patch.dict(api._quota_retry_at,clear=True), patch.object(api,"_has_capacity",return_value=True):
                 failure = HTTPError("https://api.scnet.cn",code,"test",{},BytesIO(detail))
-                with patch.object(api,"urlopen",side_effect=[failure,success(),success()]) as network:
+                with patch.object(api,"_scnet_open",side_effect=[failure,success(),success()]) as network:
                     result = api.interpret("book a table","2026-12-11")
                     first = network.call_args_list[0].args[0]
                     self.assertEqual(first.get_header("Authorization"),"Bearer glm-test")
@@ -115,9 +115,57 @@ class InterpreterTests(TestCase):
             (reply({"finish_reason":"stop","message":{"content":'{"intent":"booking"}'}}), "ok"),
         ]
         for upstream, status in cases:
-            with self.subTest(status=status), patch.dict("os.environ",{"USURPERS_SCNET_GLM_KEY":"private-key"},clear=True), patch.dict(api._quota_retry_at,clear=True), patch.object(api,"_has_capacity",return_value=True), patch("restaurant.services.session_service.session_account",return_value={"role":"customer","is_active":True}), patch.object(api,"urlopen",side_effect=[upstream]) as call:
+            with self.subTest(status=status), patch.dict("os.environ",{"USURPERS_SCNET_GLM_KEY":"private-key"},clear=True), patch.dict(api._quota_retry_at,clear=True), patch.object(api,"_has_capacity",return_value=True), patch("restaurant.services.session_service.session_account",return_value={"role":"customer","is_active":True}), patch.object(api,"_scnet_open",side_effect=[upstream]) as call:
                 response = self.client.post("/assistant/interpret",data=payload)
                 self.assertEqual(response.json["provider_status"],status)
                 self.assertEqual(response.json["plan"],{"intent":"booking"} if status=="ok" else None)
                 self.assertNotIn("private",response.text)
                 self.assertEqual(call.call_count,1)
+
+    def test_backup_has_its_own_timeout_and_reports_actual_attempts(self):
+        from urllib.error import HTTPError
+        payload = dict(message="book dinner", today="2026-12-11", csrf_token=self.client.get("/token").text)
+        keys = {"USURPERS_SCNET_GLM_KEY":"private-glm", "USURPERS_SCNET_DEEPSEEK_KEY":"private-deep"}
+        for first_stage, failure, status in [
+            ("connect", OSError("private"), "connection"),
+            ("response_headers", TimeoutError(), "timeout"),
+            ("http", HTTPError("https://api.scnet.cn", 503, "", {}, BytesIO()), "upstream_error"),
+        ]:
+            def upstream(req, *, timeout, attempt):
+                if attempt["model"] == api._scnet_pairs[0][1]:
+                    self.assertEqual(timeout,12)
+                    attempt["stage"] = first_stage
+                    raise failure
+                self.assertEqual(timeout,22)
+                return BytesIO(b'{"choices":[{"finish_reason":"stop","message":{"content":"{\\"intent\\":\\"meal\\",\\"guests\\":2}"}}]}')
+            with self.subTest(first_stage=first_stage), patch.dict("os.environ",keys,clear=True), patch.dict(api._quota_retry_at,clear=True), patch.object(api,"_has_capacity",return_value=True), patch("restaurant.services.session_service.session_account",return_value={"role":"customer","is_active":True}), patch.object(api,"_scnet_open",side_effect=upstream) as network:
+                response = self.client.post("/assistant/interpret",data=payload)
+                self.assertEqual(network.call_count,2)
+                self.assertEqual(response.json["plan"],{"intent":"meal","guests":2})
+                self.assertEqual(response.json["provider_status"],"ok")
+                first, second = response.json["provider_attempts"]
+                self.assertEqual((first["model"],first["stage"],first["status"]),(api._scnet_pairs[0][1],first_stage,status))
+                self.assertEqual((second["model"],second["stage"],second["status"]),(api._scnet_pairs[1][1],"decode","ok"))
+                self.assertNotIn("private",response.text)
+
+    @patch.dict("os.environ", {"NO_PROXY":"*"})
+    def test_https_transport_tracks_socket_and_response_headers(self):
+        import socket
+        outgoing = api.Request("https://api.scnet.cn/api/llm/v1/chat/completions", data=b"{}")
+        with patch.object(api.HTTPSConnection,"connect",side_effect=TimeoutError):
+            attempt = {}
+            with self.assertRaises(OSError):
+                api._scnet_open(outgoing,timeout=1,attempt=attempt)
+            self.assertEqual(attempt["stage"],"connect")
+        for stall in (True,False):
+            client, server = socket.socketpair()
+            with client, server, patch.object(api.HTTPSConnection,"connect",lambda conn: setattr(conn,"sock",client)):
+                attempt = {}
+                if stall:
+                    with self.assertRaises(TimeoutError):
+                        api._scnet_open(outgoing,timeout=0.1,attempt=attempt)
+                else:
+                    server.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}")
+                    with api._scnet_open(outgoing,timeout=1,attempt=attempt) as response:
+                        self.assertEqual(response.read(),b"{}")
+                self.assertEqual(attempt["stage"],"response_headers")
