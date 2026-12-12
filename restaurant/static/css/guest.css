@@ -2200,6 +2200,10 @@ main.menu-page {
   .booking-table-choice { grid-template-columns: minmax(0, 1fr); }
   .booking-table-actions { justify-content: flex-start; }
 }
+/* The sticky map stays on screen beside the form, so the jump link only helps narrow layouts. */
+@media (min-width: 761px) {
+  .booking-table-actions .map-jump { display: none; }
+}
 .booking-review {
   padding: 14px;
   border: 1px solid var(--guest-rule);

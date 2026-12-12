@@ -422,8 +422,9 @@
 @media (prefers-reduced-motion:no-preference) {
   .guest-public :is(.menu-list,.dish-modal) :is(.choice,.primary,.close) { transition:filter .18s,scale .18s,background-color .18s,border-color .18s; }
   .guest-public :is(.menu-list,.dish-modal) :is(.choice,.primary,.close):enabled:active { scale:.97; }
-  .guest-public .menu-page > .bag-receipt:not(:empty) { animation:bag-arrive .2s ease-out, bag-dismiss .22s ease-in 4.38s forwards; }
+.guest-public .menu-page > .bag-receipt:not(:empty) { animation:bag-arrive .2s ease-out; }
   @keyframes bag-arrive { from { opacity:0; transform:translateY(-5px); } }
+  .guest-public .menu-page > .bag-receipt.is-leaving { animation:bag-dismiss .28s ease-in forwards; }
   @keyframes bag-dismiss { to { opacity:0; transform:translateY(-4px); } }
 }
 @media (max-width:380px), (min-width:761px) and (max-width:900px) {

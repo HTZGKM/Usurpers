@@ -519,13 +519,12 @@ function syncDraft() {
   const floorLink = app.querySelector('[data-action="focus-floor"]');
   floorLink.hidden = availabilityError;
   floorLink.disabled = !ready || !availableCount;
-  floorLink.textContent = d.table ? "Change table" : "Choose a table";
   const retry = app.querySelector('[data-action="retry-availability"]');
   const restoreAvailabilityFocus = document.activeElement === retry && !availabilityError;
   retry.hidden = !availabilityError;
   retry.setAttribute("aria-disabled", String(availabilityLoading));
   app.querySelector("[data-table-availability]").toggleAttribute("data-load-error", availabilityError);
-  if (restoreAvailabilityFocus) (floorLink.disabled ? summary : floorLink).focus();
+  if (restoreAvailabilityFocus) (floorLink.disabled || !floorLink.getClientRects().length ? summary : floorLink).focus();
   const review = app.querySelector("[data-booking-review]");
   if (d.table) review.hidden = false;
   const continueButton = app.querySelector(".booking-continue");
@@ -871,15 +870,37 @@ function positionBagNotice() {
   notice.style.setProperty("--notice-top", Math.max(12, top + 10) + "px");
 }
 let bagReceiptTimer;
+let bagReceiptExitTimer;
+const BAG_RECEIPT_HOLD = 6500;
+const BAG_RECEIPT_EXIT = 280;
+
+function dismissBagReceipt(receipt) {
+  clearTimeout(bagReceiptTimer);
+  clearTimeout(bagReceiptExitTimer);
+  if (!receipt) return;
+  const clear = () => {
+    receipt.classList.remove("is-leaving");
+    receipt.textContent = "";
+  };
+  if (reduce.matches) {
+    clear();
+    return;
+  }
+  // Keep the text in place while the receipt slides back down, then clear it.
+  receipt.classList.add("is-leaving");
+  bagReceiptExitTimer = setTimeout(clear, BAG_RECEIPT_EXIT);
+}
 function announceBagAddition(line) {
   const receipt = app.querySelector("[data-bag-receipt]");
   // A modal makes the menu inert. Announce only after the menu is accessible again.
   dishSheet.addEventListener("close", () => {
     if (!receipt?.isConnected || dishSheet.open) return;
     clearTimeout(bagReceiptTimer);
+    clearTimeout(bagReceiptExitTimer);
+    receipt.classList.remove("is-leaving");
     receipt.textContent = "Added " + line.quantity + " × " + line.name + " to your bag.";
-    positionBagNotice();
-    bagReceiptTimer = setTimeout(() => { receipt.textContent = ""; }, 4600);
+positionBagNotice();
+    bagReceiptTimer = setTimeout(() => dismissBagReceipt(receipt), BAG_RECEIPT_HOLD);
   }, { once: true });
 }
 function saveDetailToBag() {
@@ -2047,9 +2068,14 @@ document.addEventListener("click", (e) => {
     return;
   }
   if (a === "focus-floor") {
+    const behavior = reduce.matches ? "instant" : "smooth";
     const seat = app.querySelector('.seat[aria-pressed="true"]:enabled') ?? app.querySelector(".seat:enabled");
-    seat?.focus({ preventScroll: true });
-    seat?.scrollIntoView({ block: "center", behavior: reduce.matches ? "instant" : "smooth" });
+    if (roomView3d || !seat) {
+      app.querySelector(".room")?.scrollIntoView({ block: "center", behavior });
+      return;
+    }
+    seat.focus({ preventScroll: true });
+    seat.scrollIntoView({ block: "center", behavior });
     return;
   }
   if (a === "review-reservation") {
