@@ -20,7 +20,6 @@ function mountAdminWorkspace(root, layout, catalog, navigate, reservationFlow) {
   let historyOrders = [];
   let salesOrders = [];
   let visitDays = [];
-  let kitchenSettings = null;
   let serviceWindows = [];
   let kitchenOrders = [];
   let ledgerOrders = [];
@@ -222,7 +221,6 @@ function mountAdminWorkspace(root, layout, catalog, navigate, reservationFlow) {
   async function refreshWorkspace() {
     await restaurantRefreshOperations();
     const data = await request(root.dataset.workspaceUrl);
-    kitchenSettings = (await request('/kitchen/settings')).settings;
     visitDays = data.visit_days || [];
     const previousDate = serviceDate;
     serviceDate = data.service_date;
@@ -790,12 +788,7 @@ function mountAdminWorkspace(root, layout, catalog, navigate, reservationFlow) {
     const { ready, prep } = queueLanes();
     const cooking = prep.filter(order => order.items.some(item => ['Cooking','Ready'].includes(item.status)));
     const waiting = prep.filter(order => !cooking.includes(order));
-    const settings = kitchenSettings ? '<section class="dp-panel"><form data-kitchen-capacity>' +
-      '<label>Orders cooking at once <input name="max_active_orders" type="number" min="1" max="100" required value="' +
-      kitchenSettings.max_active_orders + '"></label><input type="hidden" name="expected_version" value="' +
-      kitchenSettings.version + '"><button type="submit" class="dp-link">Save limit</button></form>' +
-      '<p class="dp-caption">' + kitchenSettings.active_orders + ' currently making. Lowering the limit does not interrupt existing work.</p></section>' : '';
-    return title(titles.queue) + settings + '<div class="dp-queue">' +
+    return title(titles.queue) + '<div class="dp-queue">' +
       [['Waiting',waiting,false],['Making',cooking,false],['Ready to serve',ready,true]].map(([label,rows,canServe]) =>
         '<section class="dp-panel dp-queue-lane">' + head(label, '<span class="dp-caption">' + rows.length + ' orders</span>') +
         (rows.map(order => ticket(order,canServe) + '<p class="dp-caption">' +
@@ -886,6 +879,29 @@ function mountAdminWorkspace(root, layout, catalog, navigate, reservationFlow) {
       (floor.map(floorSeat).join('') || '<p class="dp-empty">No tables have been configured.</p>') +
       '</div><div class="dp-key">' + legend.map(tag).join('') +
       '</div></section>' + reservationDetail(liveTable(state.table)) + '</div>';
+  }
+  function hydrateFloorPlan() {
+    const canvas = main.querySelector('.dp-floor');
+    const template = root.querySelector('[data-admin-floor-plan]');
+    if (!canvas || !template) return;
+    const plan = template.content.firstElementChild.cloneNode(true);
+    plan.querySelectorAll('.seat[data-desk-table]').forEach(seat => {
+      const table = floor.find(entry => entry.id === seat.dataset.deskTable);
+      if (!table) return;
+      const entry = liveTable(table.id);
+      const label = reservationFlow ? floorStatus(table) : entry?.status || 'Available';
+      const next = reservationFlow ? nextReservationLabel(table) : '';
+      const short = label === 'Seated' && entry ? entry.guests + ' guests' :
+        next || (label === 'Reserved' && entry ? entry.start : table.seats + ' seats');
+      seat.dataset.table = table.id;
+      seat.dataset.tone = tone(label);
+      seat.setAttribute('aria-label', 'Table ' + table.id + ', ' + label + ', ' +
+        (short === next ? 'next reservation ' + next : short));
+      seat.setAttribute('aria-pressed', String(state.table === table.id));
+      const status = seat.querySelector('small');
+      if (status) status.textContent = short;
+    });
+    canvas.replaceWith(plan);
   }
   function timelinePage() {
     const bookings = bookingsOn(state.date);
@@ -1285,6 +1301,7 @@ function mountAdminWorkspace(root, layout, catalog, navigate, reservationFlow) {
     main.innerHTML = loaded ? views[view]() :
       title(titles[view]) + '<p class="dp-empty" role="status">' +
       (loading ? 'Loading restaurant data…' : '<button type="button" class="dp-link" data-retry-workspace>Retry loading</button>') + '</p>';
+    hydrateFloorPlan();
     if (view === 'inventory') renderRecipe();
     if (reservationFlow && loaded && (view === 'timeline' || view === 'calendar')) loadTableHistory(view);
     const section = view === 'timeline' || view === 'calendar' ? 'floor' : view;
@@ -1755,19 +1772,6 @@ function mountAdminWorkspace(root, layout, catalog, navigate, reservationFlow) {
   });
   root.addEventListener('submit', (event) => {
     const form = event.target;
-    if (form.matches('[data-kitchen-capacity]')) {
-      event.preventDefault();
-      const button = form.querySelector('[type=submit]');
-      if (button.disabled) return;
-      button.disabled = true;
-      request('/kitchen/settings', new FormData(form)).then(async () => {
-        await refreshWorkspace(); show(state.view); setFeedback('Kitchen limit updated.');
-      }).catch(async error => {
-        setFeedback(error.message); button.disabled = false;
-        if (error.code === 'SETTINGS_CHANGED') { await refreshWorkspace(); show(state.view); }
-      });
-      return;
-    }
     if (form.matches('[data-add-ingredient],[data-adjust-ingredient],[data-save-recipe],[data-reset-password]')) {
       event.preventDefault();
       const submit = form.querySelector('[type="submit"]');

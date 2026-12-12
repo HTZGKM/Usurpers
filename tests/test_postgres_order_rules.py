@@ -56,14 +56,6 @@ class PostgresOrderRulesTests(unittest.TestCase):
         self.assertEqual(orders.get_visit_bill(self.visit)["order_ids"], [later])
         self.assertEqual(len(inbox(owner)["bills"]), 1)
 
-    def test_two_kitchens_cannot_take_last_capacity_slot(self):
-        batch=[self.order() for _ in range(6)]
-        for order in batch[:4]:kitchen.start_order(order['order_id'],1)
-        results=self.race(*(lambda o=o:kitchen.start_order(o['order_id'],1) for o in batch[4:]))
-        self.assertEqual(sum(r[0]=='ok' for r in results),1)
-        self.assertEqual([r[1] for r in results if r[0]=='error'],['KITCHEN_CAPACITY'])
-        self.assertEqual(kitchen.get_settings()['active_orders'],5)
-
     def test_cancel_and_start_same_version_have_one_winner(self):
         order=self.order();oid=order['order_id'];iid=order['items'][0]['order_item_id']
         results=self.race(lambda:kitchen.start_order(oid,1),lambda:orders.cancel_order_item(oid,iid,expected_version=1))

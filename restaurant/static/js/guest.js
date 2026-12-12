@@ -1682,17 +1682,39 @@ function renderGuestPage(transition = true) {
   else if (page === "Menu") syncMenuCategory();
 }
 
+let accountSwapTimer = 0;
+
 function setAccountMode(mode, message = "") {
-  app.querySelector(".panel h2").textContent = mode === "login" ? "Sign in" : "Create an account";
-  for (const button of app.querySelectorAll("[data-account-mode]")) {
-    button.setAttribute("aria-pressed", button.dataset.accountMode === mode);
+  const panel = app.querySelector(".panel");
+  const apply = () => {
+    app.querySelector(".panel h2").textContent = mode === "login" ? "Sign in" : "Create an account";
+    for (const button of app.querySelectorAll("[data-account-mode]")) {
+      button.setAttribute("aria-pressed", button.dataset.accountMode === mode);
+    }
+    for (const form of app.querySelectorAll("[data-account-form]")) {
+      form.hidden = form.dataset.accountForm !== mode;
+    }
+    const notice = app.querySelector("[data-account-notice]");
+    notice.textContent = message;
+    notice.hidden = !message;
+  };
+  clearTimeout(accountSwapTimer);
+  const active = app.querySelector("[data-account-mode][aria-pressed='true']");
+  // The two states differ in height, so the panel cross fades between them
+  // instead of snapping the centred content to a new position.
+  if (!panel || reduce.matches || !active || active.dataset.accountMode === mode) {
+    panel?.classList.remove("is-swapping");
+    apply();
+    return;
   }
-  for (const form of app.querySelectorAll("[data-account-form]")) {
-    form.hidden = form.dataset.accountForm !== mode;
-  }
-  const notice = app.querySelector("[data-account-notice]");
-  notice.textContent = message;
-  notice.hidden = !message;
+  panel.classList.add("is-swapping");
+  accountSwapTimer = setTimeout(() => {
+    try {
+      apply();
+    } finally {
+      panel.classList.remove("is-swapping");
+    }
+  }, 130);
 }
 
 function showAccountFeedback(form, errors = {}, message = "") {

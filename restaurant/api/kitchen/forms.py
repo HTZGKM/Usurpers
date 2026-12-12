@@ -20,8 +20,5 @@ class DishAvailabilityForm(FlaskForm):
     submit = SubmitField("Update Availability")
 
 
-class CapacityForm(StartCookingForm):
-    max_active_orders = IntegerField("Order capacity",validators=[InputRequired(),NumberRange(min=1,max=100)])
-
 class SupplyIssueForm(StartCookingForm):
     reason = StringField("Reason",validators=[InputRequired(),Length(max=500)])

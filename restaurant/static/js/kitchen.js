@@ -88,9 +88,8 @@ function mountKitchenWorkspace(workspace) {
         .map(dish => {
           const next = !dish.is_available;
           const label = next ? "Mark available" : "Mark unavailable";
-          return '<li class="kitchen-item"><div class="kitchen-item-copy"><strong>' + esc(dish.dish_name) +
-            '</strong><p>' + (next ? "Unavailable" : "Available") +
-            '</p></div><button type="button" class="kitchen-action" data-kitchen-dish="' + dish.dish_id +
+          return '<li class="kitchen-item"' + (next ? ' data-unavailable' : '') + '><div class="kitchen-item-copy"><strong>' + esc(dish.dish_name) +
+            '</strong></div><button type="button" class="kitchen-action" data-kitchen-dish="' + dish.dish_id +
             '" data-kitchen-next="' + next + '" aria-label="' + esc(label + ": " + dish.dish_name) + '">' +
             label + '</button></li>';
         }).join("") || '<li class="kitchen-item">No listed dishes.</li>';
@@ -104,20 +103,13 @@ function mountKitchenWorkspace(workspace) {
     const current = ++revision;
     try {
       if (view === "queue") await restaurantRefreshOperations();
-      const [menu, queue, settings] = await Promise.all([
+      const [menu, queue] = await Promise.all([
         restaurantRequest("/kitchen/menu"),
         view === "queue" ? restaurantRequest("/kitchen/queue?status=active") : null,
-        restaurantRequest("/kitchen/settings"),
       ]);
       if (current !== revision) return;
       if (view === "queue") renderQueue(queue.items, menu.items);
       else renderMenu(menu.items);
-      const capacity = find('[data-kitchen-capacity]');
-      if (!capacity.contains(document.activeElement)) {
-        capacity.elements.max_active_orders.value = settings.settings.max_active_orders;
-        capacity.elements.expected_version.value = settings.settings.version;
-      }
-      find('[data-kitchen-capacity-count]').textContent = settings.settings.active_orders + ' orders cooking / ' + settings.settings.max_active_orders + ' limit';
       if (refreshError) feedback.textContent = "";
       refreshError = false;
       syncNotice.textContent = view === "queue" ? "Auto-updates on" : "";
@@ -179,25 +171,6 @@ function mountKitchenWorkspace(workspace) {
         nextFocus.focus({ preventScroll: true });
       }
     }
-  });
-
-  find('[data-kitchen-capacity]').addEventListener('submit', async event => {
-    event.preventDefault();
-    if (controls.disabled) return;
-    const fields = Object.fromEntries(new FormData(event.target));
-    controls.disabled = true;
-    try {
-      await restaurantRequest('/kitchen/settings', fields);
-      await refresh();
-      feedback.textContent = 'Capacity saved. Existing work continues when the limit is lowered.';
-    } catch (error) {
-      feedback.textContent = error.message;
-      const latest = await restaurantRequest('/kitchen/settings').catch(() => null);
-      if (latest) {
-        event.target.elements.max_active_orders.value = latest.settings.max_active_orders;
-        event.target.elements.expected_version.value = latest.settings.version;
-      }
-    } finally { controls.disabled = false; }
   });
 
   async function poll() {

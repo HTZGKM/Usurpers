@@ -1,4 +1,5 @@
 {% from 'customer/_guest_parts.html' import sign_out %}
+{% from '_floor_map.html' import floor_map %}
 <div id="dp-workspace" data-admin
      data-asset-root="{{ url_for('static', filename='images/admin/') }}"
      data-workspace-url="{{ url_for('admin.workspace_data') }}"
@@ -49,6 +50,7 @@
     <div class="dp-main">
       <p class="dp-workspace-feedback dp-caption" data-admin-feedback role="status" hidden></p>
       {% include '_closeout.html' %}
+      <template data-admin-floor-plan>{{ floor_map(tables, staff=true, show_capacity=true) }}</template>
       <div class="dp-workspace-view" id="dp-main" data-workspace-view></div>
     </div>
   </div>

@@ -33,6 +33,18 @@ function mountShiftCloseout(panel, reviewItem) {
     return li;
   }
 
+  function groupHeading(kind, count) {
+    const li = document.createElement("li");
+    li.className = "closeout-group";
+    const label = document.createElement("span");
+    label.textContent = labels[kind];
+    const badge = document.createElement("span");
+    badge.className = "closeout-group-count";
+    badge.textContent = String(count);
+    li.append(label, badge);
+    return li;
+  }
+
   function chooseDate(date) {
     if (busy) return;
     if (handoff?.elements.reason.value.trim() &&
@@ -75,11 +87,20 @@ function mountShiftCloseout(panel, reviewItem) {
       record.textContent = [data.record.reason ? "Last handoff" : "Last sign-off", data.record.actor,
         data.record.recorded_at, data.record.reason].filter(Boolean).join(" · ");
     }
-    find("[data-closeout-items]").replaceChildren(...data.items.map(item => {
-      const text = [labels[item.kind] + " #" + item.id, item.table_id ? "Table " + tableLabel(item.table_id) : "",
-        item.business_date !== data.business_date ? item.business_date : ""].filter(Boolean).join(" · ");
-      return listEntry(item.kind + "-" + item.id, text, "Review", () => reviewItem(item));
-    }));
+    // Group the outstanding work by kind so each section reads as one block.
+    const groups = new Map();
+    for (const item of data.items) {
+      if (!groups.has(item.kind)) groups.set(item.kind, []);
+      groups.get(item.kind).push(item);
+    }
+    find("[data-closeout-items]").replaceChildren(...[...groups].flatMap(([kind, group]) => [
+      groupHeading(kind, group.length),
+      ...group.map(item => {
+        const text = ["#" + item.id, item.table_id ? "Table " + tableLabel(item.table_id) : "",
+          item.business_date !== data.business_date ? item.business_date : ""].filter(Boolean).join(" · ");
+        return listEntry(item.kind + "-" + item.id, text, "Review", () => reviewItem(item));
+      }),
+    ]));
     complete.hidden = data.state === "complete" || !data.can_sign || count !== 0;
     if (handoff) handoff.hidden = data.state !== "open" || !data.can_sign || !count;
     const guidance = find("[data-closeout-guidance]");

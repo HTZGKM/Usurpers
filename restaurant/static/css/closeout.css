@@ -24,3 +24,16 @@
 .shift-closeout form, .shift-closeout label { display: grid; gap: 6px; max-width: 44rem; }
 .shift-closeout textarea { color: inherit; font: inherit; background: #11120f; border: 1px solid #625f4d; border-radius: 5px; padding: 8px; resize: vertical; }
 .shift-closeout [data-closeout-feedback]:empty { display: none; }
+.shift-closeout .closeout-group {
+  padding: 14px 0 6px;
+  border-bottom: 0;
+  border-top: 1px solid #47463a;
+  color: #b9b09a;
+  font-size: .72rem;
+  font-weight: 600;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.shift-closeout .closeout-group:first-child { border-top: 0; padding-top: 2px; }
+.shift-closeout .closeout-group > span:first-child { flex: 1 1 auto; }
+.shift-closeout .closeout-group-count { color: #8f8873; font-variant-numeric: tabular-nums; }

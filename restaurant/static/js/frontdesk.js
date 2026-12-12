@@ -5,6 +5,9 @@ function mountFrontdeskWorkspace(workspace, navigate, reservationFlow) {
   const dateFilter = find("[data-desk-view-date]");
   const slotFilter = find("[data-desk-slot]");
   const phoneFilter = find("[data-desk-search]");
+  const billingOrderFilter = find("[data-billing-order-filter]");
+  const billingTableFilter = find("[data-billing-table-filter]");
+  const billingPaymentFilter = find("[data-billing-payment-filter]");
   const dialog = find(".desk-dialog");
   const editor = find("[data-desk-editor]");
   const linkDialog = find("[data-account-link-dialog]");
@@ -51,6 +54,7 @@ function mountFrontdeskWorkspace(workspace, navigate, reservationFlow) {
   let deskClockOffset = 0;
   let editorTimeRequest = 0;
   let recentTickets = [];
+  let billingOrders = [];
   const showCloseout = mountShiftCloseout(find("[data-closeout]"), async item => {
     if (item.kind === "uncleared_table" || item.kind === "waiting_reservation") {
       tableId = item.table_id;
@@ -320,10 +324,20 @@ function mountFrontdeskWorkspace(workspace, navigate, reservationFlow) {
     box.addEventListener("close", () => box.remove(), {once:true}); document.body.append(box); box.showModal();
   }
 
-  function renderBilling(orders) {
+  function renderBilling() {
     const list = find("[data-desk-billing-list]");
+    const order = billingOrderFilter.value.trim();
+    const table = billingTableFilter.value.trim().toLowerCase();
+    const payment = billingPaymentFilter.value;
+    const orders = billingOrders.filter(row => {
+      if (order && !String(row.order_id).includes(order)) return false;
+      if (table && !(tableLabel(row.table_id) || "").toLowerCase().includes(table)) return false;
+      if (payment === "cancelled") return row.status === "cancelled";
+      if (payment) return row.status !== "cancelled" && row.payment_status === payment;
+      return true;
+    });
     if (!orders.length) {
-      list.textContent = "No orders found.";
+      list.textContent = billingOrders.length ? "No orders match these filters." : "No orders found.";
       return;
     }
     const records = new Map([...list.querySelectorAll("[data-billing-order]")].map(node => [node.dataset.billingOrder, node]));
@@ -577,7 +591,10 @@ function mountFrontdeskWorkspace(workspace, navigate, reservationFlow) {
       renderCloseControls(serviceOrders);
     } else {
       const { orders } = await restaurantRequest("/frontdesk/orders");
-      if (current === revision) renderBilling(orders);
+      if (current === revision) {
+        billingOrders = orders;
+        renderBilling();
+      }
     }
     if (current === revision) syncNotice.textContent = "Auto-updates on";
   }
@@ -1057,6 +1074,8 @@ function mountFrontdeskWorkspace(workspace, navigate, reservationFlow) {
     clearTimeout(filtersTimer);
     filtersTimer = setTimeout(renderReception, 100);
   });
+  for (const field of [billingOrderFilter, billingTableFilter]) field.addEventListener("input", renderBilling);
+  billingPaymentFilter.addEventListener("change", renderBilling);
 
   async function poll() {
     if (polling || !canPoll()) return;

@@ -1,5 +1,5 @@
 from restaurant.forms import ActionForm
-from .forms import FinishCookingForm, StartCookingForm, DishAvailabilityForm, CapacityForm, SupplyIssueForm
+from .forms import FinishCookingForm, StartCookingForm, DishAvailabilityForm, SupplyIssueForm
 from flask import Blueprint, g, jsonify, request
 from restaurant.route_utils import validated_data, require_api_role
 from restaurant.services import kitchen_service, menu_service
@@ -103,12 +103,6 @@ def kitchen_availability(dish_id):
         )
     return jsonify({"ok": True, "item": _availability_item(item)})
 
-
-@kitchen_bp.route("/settings",methods=["GET","POST"])
-def settings():
-    if request.method=="GET":return jsonify(ok=True,settings=kitchen_service.get_settings())
-    data=validated_data(CapacityForm)
-    return jsonify(ok=True,settings=kitchen_service.update_settings(data["max_active_orders"],data["expected_version"],g.account["username"]))
 
 @kitchen_bp.post("/orders/<int:order_id>/start")
 def start_order(order_id):

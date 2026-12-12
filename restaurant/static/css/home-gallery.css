@@ -597,6 +597,20 @@
 }
 .guest-public .account-page .panel :is(input,button,a):focus-visible { outline:2px solid #ffdfa7; outline-offset:2px; }
 .guest-public .account-page .account-help-link { color:#ebc788; text-underline-offset:4px; }
+/* Sign in and Register share the panel. The tab row stays put while the heading
+   and the form area cross fade, and both forms share one grid cell so the taller
+   state reserves the room instead of shifting the tabs. */
+.guest-public .account-page .account-forms { display:grid; }
+.guest-public .account-page .account-forms > .account-form { grid-area:1/1; min-width:0; }
+.guest-public .account-page .account-forms > .account-form[hidden] { display:block; visibility:hidden; }
+@media (prefers-reduced-motion:no-preference) {
+  .guest-public .account-page .panel > h2,
+  .guest-public .account-page .panel .account-content > :not(.account-modes) { transition:opacity .2s ease,transform .2s ease; }
+  .guest-public .account-page .panel.is-swapping > h2,
+  .guest-public .account-page .panel.is-swapping .account-content > :not(.account-modes) {
+    opacity:0; transform:translateY(8px); transition-duration:.12s; pointer-events:none;
+  }
+}
 @media (max-width:900px) {
   .guest-public main.account-page { grid-template-columns:minmax(0,1fr); }
   .guest-public .account-page > .cover { position:relative; top:0; height:clamp(184px,32svh,310px); min-height:0; }

@@ -150,6 +150,18 @@
 
   <section class="desk-panel" data-desk-billing aria-labelledby="desk-billing-title" hidden>
     <div class="desk-panel-heading"><h2 id="desk-billing-title" tabindex="-1">Billing records</h2></div>
+    <div class="desk-filters">
+      <label>Order number <input type="search" inputmode="numeric" data-billing-order-filter placeholder="e.g. 9001"></label>
+      <label>Table <input type="search" data-billing-table-filter placeholder="e.g. A1"></label>
+      <label>Payment
+        <select data-billing-payment-filter>
+          <option value="">All payments</option>
+          <option value="unpaid">Unpaid</option>
+          <option value="paid">Paid</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+      </label>
+    </div>
     <div class="desk-billing-scroll" data-desk-billing-list></div>
   </section>
 

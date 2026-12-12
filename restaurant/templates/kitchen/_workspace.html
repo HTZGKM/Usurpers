@@ -7,12 +7,6 @@
         <button type="button" class="kitchen-action" data-kitchen-refresh>Refresh</button></div>
     </div>
     <p role="status" data-kitchen-feedback></p>
-    <form data-kitchen-capacity class="kitchen-section-heading">
-      <label>Simultaneous orders <input name="max_active_orders" type="number" min="1" max="100" required value="5"></label>
-      <input name="expected_version" type="hidden" value="1">
-      <button type="submit" class="kitchen-action">Save capacity</button>
-      <span data-kitchen-capacity-count></span>
-    </form>
 
     <section id="kitchen-queue" aria-labelledby="kitchen-queue-title">
       <div class="kitchen-section-heading">
@@ -37,9 +31,10 @@
         <p data-availability-count role="status"></p>
       </div>
       <div class="kitchen-menu-grid">
+        {% set category_art = {'burger': 'burger', 'pizza': 'pizza', 'sides': 'fries', 'drinks': 'tea'} %}
         {% for category, label in categories.items() %}
         <section class="kitchen-menu-group" aria-labelledby="kitchen-category-{{ category }}">
-          <h3 id="kitchen-category-{{ category }}">{{ label }}</h3>
+          <h3 id="kitchen-category-{{ category }}">{% if category_art.get(category) %}<img class="kitchen-category-art" src="{{ url_for('static', filename='images/admin/' ~ category_art[category] ~ '.png') }}" alt="" width="28" height="28">{% endif %}{{ label }}</h3>
           <ul class="kitchen-item-list" data-kitchen-category="{{ category }}"></ul>
         </section>
         {% endfor %}

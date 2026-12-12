@@ -49,18 +49,6 @@ class ConfirmedOrderRulesTests(RestaurantTestCase):
         chef=self.signed_in('kitchen@shuangfen.local')
         self.assertEqual(write(chef,f"/kitchen/items/{a['order_item_id']}/serve").status_code,403)
 
-    def test_capacity_limit_version_and_reduction_preserve_existing_work(self):
-        batch=[self.create_order((1,)) for _ in range(6)]
-        for order in batch[:5]:kitchen.start_order(order['order_id'],order['version'])
-        with self.assertRaises(ServiceError) as caught:kitchen.start_order(batch[-1]['order_id'],1)
-        self.assertEqual(caught.exception.code,'KITCHEN_CAPACITY')
-        setting=kitchen.get_settings(); kitchen.update_settings(2,setting['version'],'manager')
-        self.assertEqual(kitchen.get_settings()['active_orders'],5)
-        with self.assertRaises(ServiceError):kitchen.update_settings(7,setting['version'],'stale-manager')
-        with get_connection() as db:
-            audit=db.execute('SELECT actor,old_limit,new_limit FROM kitchen_settings_audit').fetchone()
-            self.assertEqual(tuple(audit),('manager',5,2))
-
     def test_cancel_version_prevents_stale_start(self):
         order=self.create_order(); oid=order['order_id']
         orders.cancel_order_item(oid,order['items'][0]['order_item_id'],expected_version=order['version'])

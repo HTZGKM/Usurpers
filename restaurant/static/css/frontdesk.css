@@ -428,6 +428,10 @@ main.frontdesk-page {
   overflow: auto;
 }
 
+[data-desk-billing] .desk-filters {
+  margin-bottom: 14px;
+}
+
 .desk-billing-scroll table {
   width: 100%;
   border-collapse: collapse;

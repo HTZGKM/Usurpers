@@ -10,7 +10,7 @@ const section = (source, first, next) => source.slice(source.indexOf(first), sou
 test('one kitchen order stays in cooking until every dish is ready', async () => {
   const elements = new Map();
   const element = selector => {
-    if (!elements.has(selector)) elements.set(selector, { innerHTML:'', textContent:'', dataset:{}, contains:() => false, addEventListener() {}, elements:{max_active_orders:{},expected_version:{}} });
+    if (!elements.has(selector)) elements.set(selector, { innerHTML:'', textContent:'', dataset:{}, contains:() => false, addEventListener() {} });
     return elements.get(selector);
   };
   const routes = [];
@@ -25,13 +25,13 @@ test('one kitchen order stays in cooking until every dish is ready', async () =>
     restaurantRefreshOperations:async () => { routes.push('POST /operations/refresh'); },
     restaurantRequest:async url => {
       routes.push(url);
-      return { items:url === '/kitchen/menu' ? [] : rows, settings:{max_active_orders:5,version:1,active_orders:1} };
+      return { items:url === '/kitchen/menu' ? [] : rows };
     },
   });
   vm.runInContext(script('kitchen.js'), context);
   context.mountKitchenWorkspace(workspace)('queue', false);
   await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual(routes, ['POST /operations/refresh', '/kitchen/menu', '/kitchen/queue?status=active', '/kitchen/settings']);
+  assert.deepEqual(routes, ['POST /operations/refresh', '/kitchen/menu', '/kitchen/queue?status=active']);
   for (const stage of ['waiting','ready']) {
     assert.doesNotMatch(element(`[data-kitchen-lane="${stage}"]`).innerHTML, /data-kitchen-ticket/);
     assert.equal(element(`[data-kitchen-stage="${stage}"]`).textContent, 0);
@@ -200,7 +200,7 @@ test('an empty visit recovers on the next poll after the initial order read fail
 
 test('kitchen mutations lock the entire fieldset until the request finishes and unlock after failure', async () => {
   const template = readFileSync(path.join(__dirname, '../restaurant/templates/kitchen/_workspace.html'), 'utf8');
-  assert.match(template, /<fieldset class="kitchen-content"[\s\S]*data-kitchen-refresh[\s\S]*data-kitchen-capacity[\s\S]*data-kitchen-lane[\s\S]*data-kitchen-category[\s\S]*<\/fieldset>/);
+  assert.match(template, /<fieldset class="kitchen-content"[\s\S]*data-kitchen-refresh[\s\S]*data-kitchen-lane[\s\S]*data-kitchen-category[\s\S]*<\/fieldset>/);
   const controls = { disabled:false };
   const field = { addEventListener() {} };
   let click, rejectWrite;

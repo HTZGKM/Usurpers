@@ -31,28 +31,31 @@ def get_order_details(order_id):
         return {**dict(order),'items':items,'kitchen_stage':kitchen_stage(items)}
 
 
-def _active_count(db):
-    orders=db.execute("SELECT DISTINCT order_id FROM kitchen_queue WHERE status IN ('cooking','ready')").fetchall()
-    return sum(kitchen_stage(_order_detail_items(db,r[0]))=='cooking' for r in orders)
-
-
-def get_settings():
-    with get_connection() as db:
-        begin_read(db)
-        return dict(db.execute('SELECT * FROM kitchen_settings WHERE id=1').fetchone(),active_orders=_active_count(db))
-
-
-def update_settings(limit,expected_version,actor):
-    limit=positive_int(limit,'max_active_orders')
-    if limit>100:raise ServiceError('Choose a limit from 1 to 100.',400,field='max_active_orders')
-    with get_connection() as db:
-        begin_write(db)
-        current=db.execute('SELECT * FROM kitchen_settings WHERE id=1').fetchone()
-        if current['version']!=positive_int(expected_version,'expected_version'):
-            raise ServiceError('Kitchen capacity changed. Load the latest setting before saving.',409,code='SETTINGS_CHANGED')
-        db.execute('UPDATE kitchen_settings SET max_active_orders=?,version=version+1 WHERE id=1',(limit,))
-        db.execute('INSERT INTO kitchen_settings_audit(actor,old_limit,new_limit) VALUES(?,?,?)',(actor,current['max_active_orders'],limit))
-        return dict(max_active_orders=limit,version=current['version']+1,active_orders=_active_count(db))
+# The kitchen capacity gate was removed. These helpers are kept commented so the
+# simultaneous order limit can be restored later, together with the block in
+# start_order below.
+# def _active_count(db):
+#     orders=db.execute("SELECT DISTINCT order_id FROM kitchen_queue WHERE status IN ('cooking','ready')").fetchall()
+#     return sum(kitchen_stage(_order_detail_items(db,r[0]))=='cooking' for r in orders)
+#
+#
+# def get_settings():
+#     with get_connection() as db:
+#         begin_read(db)
+#         return dict(db.execute('SELECT * FROM kitchen_settings WHERE id=1').fetchone(),active_orders=_active_count(db))
+#
+#
+# def update_settings(limit,expected_version,actor):
+#     limit=positive_int(limit,'max_active_orders')
+#     if limit>100:raise ServiceError('Choose a limit from 1 to 100.',400,field='max_active_orders')
+#     with get_connection() as db:
+#         begin_write(db)
+#         current=db.execute('SELECT * FROM kitchen_settings WHERE id=1').fetchone()
+#         if current['version']!=positive_int(expected_version,'expected_version'):
+#             raise ServiceError('Kitchen capacity changed. Load the latest setting before saving.',409,code='SETTINGS_CHANGED')
+#         db.execute('UPDATE kitchen_settings SET max_active_orders=?,version=version+1 WHERE id=1',(limit,))
+#         db.execute('INSERT INTO kitchen_settings_audit(actor,old_limit,new_limit) VALUES(?,?,?)',(actor,current['max_active_orders'],limit))
+#         return dict(max_active_orders=limit,version=current['version']+1,active_orders=_active_count(db))
 
 
 def start_order(order_id,expected_version=None):
@@ -64,10 +67,11 @@ def start_order(order_id,expected_version=None):
         items=_order_detail_items(db,order_id)
         pending=[i for i in items if i['status']=='waiting' and i['kitchen_status']=='waiting' and not i['supply_issue']]
         if not pending:raise ServiceError('No eligible dishes can start. Resolve supply issues first.',409,code='STATE_CONFLICT')
-        stage=kitchen_stage(items)
-        limit=db.execute('SELECT max_active_orders FROM kitchen_settings WHERE id=1').fetchone()[0]
-        if stage!='cooking' and _active_count(db)>=limit:
-            raise ServiceError('Kitchen capacity reached. Finish an active order before starting another.',409,code='KITCHEN_CAPACITY')
+        # Kitchen capacity gate removed.
+        # stage=kitchen_stage(items)
+        # limit=db.execute('SELECT max_active_orders FROM kitchen_settings WHERE id=1').fetchone()[0]
+        # if stage!='cooking' and _active_count(db)>=limit:
+        #     raise ServiceError('Kitchen capacity reached. Finish an active order before starting another.',409,code='KITCHEN_CAPACITY')
         for item in pending:
             db.execute("UPDATE order_items SET status='cooking' WHERE order_item_id=?",(item['order_item_id'],))
             db.execute("UPDATE kitchen_queue SET status='cooking',started_at=CURRENT_TIMESTAMP WHERE order_item_id=?",(item['order_item_id'],))
